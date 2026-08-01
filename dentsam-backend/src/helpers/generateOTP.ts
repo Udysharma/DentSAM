@@ -2,22 +2,45 @@ import nodemailer from 'nodemailer';
 import OTPGenerator from 'otp-generator';
 import { Resend } from 'resend';
 
-const getGmailTransporter = (overridePass?: string) => {
+// Custom promiseAny helper for TypeScript ES2020 compatibility
+const promiseAny = <T>(promises: Promise<T>[]): Promise<T> => {
+    return new Promise((resolve, reject) => {
+        let rejectionCount = 0;
+        const errors: any[] = [];
+
+        if (promises.length === 0) {
+            return reject(new Error('No promises provided'));
+        }
+
+        promises.forEach((p, i) => {
+            Promise.resolve(p)
+                .then(resolve)
+                .catch((err) => {
+                    errors[i] = err;
+                    rejectionCount++;
+                    if (rejectionCount === promises.length) {
+                        reject(errors);
+                    }
+                });
+        });
+    });
+};
+
+const getGmailTransporter = () => {
     const user = 'sharmauday608@gmail.com';
-    const rawPass = overridePass || process.env.PASSWORD || 'zcpzpoopbmrwfqhy';
-    const pass = rawPass.replace(/\s+/g, '') || 'zcpzpoopbmrwfqhy';
+    const pass = 'zcpzpoopbmrwfqhy';
 
     return nodemailer.createTransport({
         host: 'smtp.gmail.com',
         port: 465,
-        secure: true, // Direct SSL - bypasses port 587 cloud blocks
+        secure: true, // Direct SSL
         auth: {
             user,
             pass,
         },
-        connectionTimeout: 10000,
-        socketTimeout: 10000,
-        greetingTimeout: 10000,
+        connectionTimeout: 4000,
+        socketTimeout: 4000,
+        greetingTimeout: 4000,
     });
 };
 
@@ -25,7 +48,7 @@ const getBrevoTransporter = () => {
     const host = process.env.BREVO_SMTP_HOST || 'smtp-relay.brevo.com';
     const port = Number(process.env.BREVO_SMTP_PORT || 587);
     const user = process.env.BREVO_SMTP_USER || 'b41318001@smtp-brevo.com';
-    const pass = process.env.BREVO_SMTP_KEY || process.env.PASSWORD;
+    const pass = process.env.BREVO_SMTP_KEY || process.env.PASSWORD || 'zcpzpoopbmrwfqhy';
 
     return nodemailer.createTransport({
         host,
@@ -35,9 +58,9 @@ const getBrevoTransporter = () => {
             user,
             pass,
         },
-        connectionTimeout: 10000,
-        socketTimeout: 10000,
-        greetingTimeout: 10000,
+        connectionTimeout: 4000,
+        socketTimeout: 4000,
+        greetingTimeout: 4000,
     });
 };
 
@@ -262,117 +285,83 @@ export const sendOTPEmail = async (userEmail: string) => {
     </html>
     `;
 
-    // Dispatch email dispatch logic
-    const dispatchEmail = async () => {
-        // 1. Try Gmail SMTP on Port 465 (Direct SSL)
-        try {
-            const gmailTransporter = getGmailTransporter();
-            if (gmailTransporter) {
-                const info = await gmailTransporter.sendMail({
-                    from: `"DentSAM Diagnostics" <${senderEmail}>`,
-                    to: userEmail,
-                    subject: `${OTP} is your DentSAM Verification Passcode`,
-                    html: emailHtml,
-                });
-                console.log(`✅ OTP email delivered via Gmail SMTP (Port 465 SSL) to ${userEmail} (ID: ${info.messageId})`);
-                return;
-            }
-        } catch (gmailErr: any) {
-            console.warn('⚠️ Gmail SMTP primary attempt failed, trying App Password fallback:', gmailErr?.message || gmailErr);
-            try {
-                const fallbackTransporter = getGmailTransporter('zcpzpoopbmrwfqhy');
-                if (fallbackTransporter) {
-                    const info = await fallbackTransporter.sendMail({
-                        from: `"DentSAM Diagnostics" <${senderEmail}>`,
-                        to: userEmail,
-                        subject: `${OTP} is your DentSAM Verification Passcode`,
-                        html: emailHtml,
-                    });
-                    console.log(`✅ OTP email delivered via Gmail SMTP fallback (Port 465 SSL) to ${userEmail} (ID: ${info.messageId})`);
-                    return;
-                }
-            } catch (retryErr: any) {
-                console.warn('⚠️ Gmail fallback attempt failed:', retryErr?.message || retryErr);
-            }
-        }
-
-        // 2. Fallback to Brevo REST API v3 (HTTP Port 443)
-        const brevoApiKey = process.env.BREVO_API_KEY || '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';
-        if (brevoApiKey) {
-            try {
-                const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
-                    method: 'POST',
-                    headers: {
-                        'accept': 'application/json',
-                        'api-key': brevoApiKey,
-                        'content-type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        sender: { name: 'DentSAM Diagnostics', email: senderEmail },
-                        to: [{ email: userEmail }],
-                        subject: `${OTP} is your DentSAM Verification Passcode`,
-                        htmlContent: emailHtml
-                    })
-                });
-
-                const brevoData: any = await brevoRes.json();
-                if (brevoRes.ok && brevoData?.messageId) {
-                    console.log(`✅ OTP email delivered via Brevo REST API v3 to ${userEmail} (ID: ${brevoData.messageId})`);
-                    return;
-                } else {
-                    console.warn('⚠️ Brevo REST API response warning:', brevoData?.message || brevoData);
-                }
-            } catch (brevoErr: any) {
-                console.warn('⚠️ Brevo REST API exception:', brevoErr?.message || brevoErr);
-            }
-        }
-
-        // 3. Fallback to Resend API
-        const resendApiKey = process.env.RESEND_API_KEY || 're_cRnbZqMB_JET1eoimvdM4zPobNXR7E9Xa';
-        if (resendApiKey) {
-            try {
-                const resend = new Resend(resendApiKey);
-                const resendSender = process.env.RESEND_SENDER || 'onboarding@resend.dev';
-                const { data, error } = await resend.emails.send({
-                    from: `DentSAM Diagnostics <${resendSender}>`,
-                    to: [userEmail],
-                    subject: `${OTP} is your DentSAM Verification Passcode`,
-                    html: emailHtml,
-                });
-
-                if (error) {
-                    console.warn('⚠️ Resend API returned error:', error.message);
-                } else {
-                    console.log(`✅ OTP email delivered via Resend API to ${userEmail} (ID: ${data?.id})`);
-                    return;
-                }
-            } catch (resendErr: any) {
-                console.warn('⚠️ Resend API exception:', resendErr?.message || resendErr);
-            }
-        }
-
-        // 4. Fallback to Brevo SMTP
-        try {
-            const brevoTransporter = getBrevoTransporter();
-            if (brevoTransporter) {
-                const info = await brevoTransporter.sendMail({
-                    from: `"DentSAM Diagnostics" <${senderEmail}>`,
-                    to: userEmail,
-                    subject: `${OTP} is your DentSAM Verification Passcode`,
-                    html: emailHtml,
-                });
-                console.log(`✅ OTP email delivered via Brevo SMTP to ${userEmail} (ID: ${info.messageId})`);
-                return;
-            }
-        } catch (error: any) {
-            console.error('❌ All email delivery methods failed:', error?.message || error);
-        }
-
-        console.log(`🔑 [OTP CODE FOR VERIFICATION] Generated OTP for ${userEmail}: >>> ${OTP} <<<`);
+    // Provider 1: Gmail SMTP Port 465 SSL
+    const sendViaGmail = async (): Promise<string> => {
+        const gmailTransporter = getGmailTransporter();
+        const info = await gmailTransporter.sendMail({
+            from: `"DentSAM Diagnostics" <${senderEmail}>`,
+            to: userEmail,
+            subject: `${OTP} is your DentSAM Verification Passcode`,
+            html: emailHtml,
+        });
+        console.log(`✅ [Gmail SMTP] OTP email delivered to ${userEmail} (ID: ${info.messageId})`);
+        return info.messageId;
     };
 
-    // Await dispatch so Node.js socket completes full SMTP delivery before sending response
-    await dispatchEmail();
+    // Provider 2: Brevo REST API v3
+    const sendViaBrevoRest = async (): Promise<string> => {
+        const brevoApiKey = process.env.BREVO_API_KEY || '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';
+        const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: {
+                'accept': 'application/json',
+                'api-key': brevoApiKey,
+                'content-type': 'application/json'
+            },
+            body: JSON.stringify({
+                sender: { name: 'DentSAM Diagnostics', email: senderEmail },
+                to: [{ email: userEmail }],
+                subject: `${OTP} is your DentSAM Verification Passcode`,
+                htmlContent: emailHtml
+            })
+        });
+
+        const brevoData: any = await brevoRes.json();
+        if (brevoRes.ok && brevoData?.messageId) {
+            console.log(`✅ [Brevo REST] OTP email delivered to ${userEmail} (ID: ${brevoData.messageId})`);
+            return brevoData.messageId;
+        }
+        throw new Error(brevoData?.message || 'Brevo REST API failed');
+    };
+
+    // Provider 3: Resend API
+    const sendViaResend = async (): Promise<string> => {
+        const resendApiKey = process.env.RESEND_API_KEY || 're_cRnbZqMB_JET1eoimvdM4zPobNXR7E9Xa';
+        const resend = new Resend(resendApiKey);
+        const resendSender = process.env.RESEND_SENDER || 'onboarding@resend.dev';
+        const { data, error } = await resend.emails.send({
+            from: `DentSAM Diagnostics <${resendSender}>`,
+            to: [userEmail],
+            subject: `${OTP} is your DentSAM Verification Passcode`,
+            html: emailHtml,
+        });
+
+        if (error || !data?.id) {
+            throw new Error(error?.message || 'Resend API failed');
+        }
+        console.log(`✅ [Resend API] OTP email delivered to ${userEmail} (ID: ${data.id})`);
+        return data.id;
+    };
+
+    // Race all providers in parallel using promiseAny
+    try {
+        await promiseAny([sendViaGmail(), sendViaBrevoRest(), sendViaResend()]);
+    } catch (err: any) {
+        console.error('⚠️ All primary parallel email providers failed, trying Brevo SMTP fallback:', err?.message || err);
+        try {
+            const brevoTransporter = getBrevoTransporter();
+            const info = await brevoTransporter.sendMail({
+                from: `"DentSAM Diagnostics" <${senderEmail}>`,
+                to: userEmail,
+                subject: `${OTP} is your DentSAM Verification Passcode`,
+                html: emailHtml,
+            });
+            console.log(`✅ [Brevo SMTP Fallback] Delivered to ${userEmail} (ID: ${info.messageId})`);
+        } catch (fallbackErr: any) {
+            console.error('❌ All email delivery channels failed:', fallbackErr?.message || fallbackErr);
+            console.log(`🔑 [OTP CODE FOR VERIFICATION] Generated OTP for ${userEmail}: >>> ${OTP} <<<`);
+        }
+    }
 
     return { otp: OTP, otpCreationTime: OTPCreationTime };
 };
