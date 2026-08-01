@@ -1,0 +1,18 @@
+# Python virtual environment
+dentsam-ai/.venv/
+**/__pycache__/
+*.pyc
+
+# Node
+node_modules/
+build/
+dist/
+
+# Environment / secrets — never commit real credentials
+.env
+.env.local
+k8s/02-backend-secret.yaml
+
+# OS / editor
+.DS_Store
+Thumbs.db

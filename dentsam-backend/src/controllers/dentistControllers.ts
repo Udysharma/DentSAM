@@ -1,0 +1,418 @@
+import { Request, Response } from 'express';
+import { asyncHandler } from '../utils/asyncHandler'; // unified — was split across two imports
+import _ from 'lodash';
+import axios from 'axios';
+import FormData from 'form-data';
+
+import Dentist, { IDentist } from '../models/dentist';
+import Patient, { IPatient } from '../models/patient';
+import { patientValidation, feedbackValidation } from '../middlewares/validateData';
+import { generateUserName } from '../helpers/generateUserName';
+import { calculateAge } from '../helpers/calculateAge';
+import Feedback, { IFeedback } from '../models/feedback';
+import XRay, { IXRay } from '../models/xray';
+import { uploadToCloudinary } from '../helpers/uploadImage';
+
+// Allowed fields for patient update — prevents mass-assignment of _id, __v, etc.
+const PATIENT_UPDATE_WHITELIST = [
+    'firstName', 'middleName', 'lastName', 'clinicId',
+    'gender', 'email', 'birthDate', 'phone',
+    'medicalHistory', 'dentalHistory',
+];
+
+const AI_MODEL_URL = process.env.AI_MODEL_URL || 'http://localhost:4002/detect';
+
+// ================= ADD PATIENT =================
+export const addPatient = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+    const patient = req.body;
+
+    const error = patientValidation(patient);
+    if (error) {
+        res.status(400).json({ error: error.details[0].message });
+        return;
+    }
+
+    const dentist: IDentist | null = await Dentist.findById(dentistId);
+    if (!dentist) {
+        res.status(404).json({ error: 'Dentist not found!' });
+        return;
+    }
+
+    const patientExists = _.find(
+        dentist.patients,
+        (dentistPatient) => dentistPatient.patientClinicId === patient.clinicId,
+    );
+    if (patientExists) {
+        res.status(400).json({ error: 'Patient clinic id already exists!' });
+        return;
+    }
+
+    patient.userName = generateUserName(patient.firstName, patient.middleName, patient.lastName);
+    patient.age = calculateAge(patient.birthDate);
+
+    // Store dentistId on the patient document for DB-level ownership checks
+    const createdPatient: IPatient = await Patient.create({
+        ...patient,
+        dentistId,
+    });
+
+    dentist.patients.push({
+        patientId: createdPatient._id,
+        patientName: createdPatient.userName,
+        patientClinicId: createdPatient.clinicId,
+    });
+    await dentist.save();
+
+    res.json(createdPatient);
+});
+
+// ================= ADD FEEDBACK =================
+export const addFeedback = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+    const feedback = req.body;
+
+    const error = feedbackValidation(feedback);
+    if (error) {
+        res.status(400).json({ error: error.details[0].message });
+        return;
+    }
+
+    feedback.dentistId = dentistId;
+    const createdFeedback: IFeedback = await Feedback.create(feedback);
+
+    res.json(createdFeedback);
+});
+
+// ================= GET PATIENT =================
+export const getPatient = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+    const { patientClinicId } = req.params;
+
+    const dentist: IDentist | null = await Dentist.findById(dentistId);
+    if (!dentist) {
+        res.status(404).json({ error: 'Dentist not found!' });
+        return;
+    }
+
+    const patientRef = _.find(
+        dentist.patients,
+        (patient) => patient.patientClinicId === Number(patientClinicId)
+    );
+    if (!patientRef) {
+        res.status(400).json({ error: 'Wrong patient clinic id!' });
+        return;
+    }
+
+    // DB-level ownership: query includes dentistId so a patient can never
+    // be retrieved by a dentist who doesn't own them, even if a patientId
+    // is somehow guessed or injected.
+    const patient: IPatient | null = await Patient.findOne({
+        _id: patientRef.patientId,
+        dentistId,
+    });
+    if (!patient) {
+        res.status(404).json({ error: 'Patient not found!' });
+        return;
+    }
+
+    res.json(patient);
+});
+
+// ================= EDIT PATIENT =================
+export const editPatient = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+    const { patientClinicId } = req.params;
+
+    const dentist: IDentist | null = await Dentist.findById(dentistId);
+    if (!dentist) {
+        res.status(404).json({ error: 'Dentist not found!' });
+        return;
+    }
+
+    const patientIndex = _.findIndex(
+        dentist.patients,
+        (patient) => patient.patientClinicId === Number(patientClinicId),
+    );
+
+    if (patientIndex === -1) {
+        res.status(400).json({ error: 'Wrong patient clinic id!' });
+        return;
+    }
+
+    const patient: IPatient | null = await Patient.findOne({
+        _id: dentist.patients[patientIndex].patientId,
+        dentistId, // DB-level ownership check
+    });
+    if (!patient) {
+        res.status(404).json({ error: 'Patient not found!' });
+        return;
+    }
+
+    // Only allow whitelisted fields — prevents mass-assignment of _id, __v, dentistId, etc.
+    const safeUpdates = _.pick(req.body, PATIENT_UPDATE_WHITELIST);
+
+    if (safeUpdates.clinicId && safeUpdates.clinicId !== Number(patientClinicId)) {
+        const patientExists = _.find(
+            dentist.patients,
+            (p) => p.patientClinicId === safeUpdates.clinicId
+        );
+        if (patientExists) {
+            res.status(400).json({ error: 'Another patient with this clinic id already exists!' });
+            return;
+        }
+    }
+
+    const updatedPatient = {
+        ...patient.toObject(),
+        ...safeUpdates,
+    };
+
+    updatedPatient.userName = generateUserName(
+        updatedPatient.firstName,
+        updatedPatient.middleName,
+        updatedPatient.lastName,
+    );
+
+    // Recalculate age if birthDate changed
+    if (safeUpdates.birthDate) {
+        updatedPatient.age = calculateAge(updatedPatient.birthDate);
+    }
+
+    await Patient.updateOne({ _id: patient._id }, updatedPatient);
+
+    dentist.patients[patientIndex].patientName = updatedPatient.userName;
+    dentist.patients[patientIndex].patientClinicId = updatedPatient.clinicId;
+    await dentist.save();
+
+    res.json(updatedPatient);
+});
+
+// ================= ADD PATIENT X-RAY =================
+export const addPatientXray = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+    const { patientClinicId } = req.params;
+
+    const reqWithFile = req as any;
+    const xrayFile = reqWithFile.files?.['xray']?.[0];
+    const reportPdfFile = reqWithFile.files?.['reportPdf']?.[0];
+
+    if (!xrayFile || !xrayFile.buffer) {
+        res.status(400).json({ error: 'Image file not provided in the request!' });
+        return;
+    }
+
+    const dentist: IDentist | null = await Dentist.findById(dentistId);
+    if (!dentist) {
+        res.status(404).json({ error: 'Dentist not found!' });
+        return;
+    }
+
+    const patientRef = _.find(
+        dentist.patients,
+        (p) => p.patientClinicId === Number(patientClinicId)
+    );
+    if (!patientRef) {
+        res.status(404).json({ error: 'Patient not found!' });
+        return;
+    }
+
+    const patient: IPatient | null = await Patient.findOne({
+        _id: patientRef.patientId,
+        dentistId, // DB-level ownership check
+    });
+    if (!patient) {
+        res.status(404).json({ error: 'Patient not found!' });
+        return;
+    }
+
+    // Upload file to Cloudinary
+    let imageUrl = '';
+    let reportPdfUrl = '';
+    try {
+        imageUrl = await uploadToCloudinary(xrayFile.buffer, 'image');
+        if (reportPdfFile && reportPdfFile.buffer) {
+            reportPdfUrl = await uploadToCloudinary(reportPdfFile.buffer, 'auto');
+        }
+    } catch (error) {
+        console.error('Error uploading to Cloudinary:', error);
+        res.status(500).json({ error: 'Failed to upload files to Cloudinary' });
+        return;
+    }
+
+    // Call AI detection — failure is logged and surfaced as a status flag,
+    // not silently hidden from the client.
+    let detectionResult: any = undefined;
+    let aiStatus: 'success' | 'failed' | 'no_detections' = 'failed';
+
+    try {
+        const formData = new FormData();
+        formData.append(
+            'image_file', xrayFile.buffer,
+            { filename: xrayFile.originalname || 'image.jpg' });
+
+        const aiResponse = await axios.post(AI_MODEL_URL, formData, {
+            headers: { ...formData.getHeaders() },
+            timeout: 120000, // 2 min timeout for cold-starts
+        });
+        detectionResult = aiResponse.data;
+
+        if (Array.isArray(detectionResult) && detectionResult.length > 0) {
+            aiStatus = 'success';
+            console.log(`✅ AI model detection successful: ${detectionResult.length} objects found.`);
+        } else {
+            aiStatus = 'no_detections';
+            console.log('✅ AI model ran successfully — no objects detected.');
+        }
+    } catch (error: any) {
+        aiStatus = 'failed';
+        console.error('❌ Error calling AI model:', error?.message);
+    }
+
+    const xray: IXRay = await XRay.create({
+        imageUrl,
+        reportPdfUrl: reportPdfUrl || undefined,
+        patientId: patient._id,
+        dentistId,
+        detectionResult,
+    });
+
+    patient.xRays.push({ xrayId: xray._id });
+    await patient.save();
+
+    res.status(201).json({ ...xray.toObject(), aiStatus });
+});
+
+// ================= GET PATIENT X-RAYS =================
+export const getPatientXrays = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+    const { patientClinicId } = req.params;
+
+    const dentist: IDentist | null = await Dentist.findById(dentistId);
+    if (!dentist) {
+        res.status(404).json({ error: 'Dentist not found!' });
+        return;
+    }
+
+    const patientRef = _.find(
+        dentist.patients,
+        (p) => p.patientClinicId === Number(patientClinicId)
+    );
+    if (!patientRef) {
+        res.status(404).json({ error: 'Patient not found!' });
+        return;
+    }
+
+    const xrays = await XRay.find({ patientId: patientRef.patientId, dentistId });
+
+    res.json(xrays);
+});
+
+// ================= ADD DETECTION COMMENT =================
+export const addDetectionComment = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+    const { xrayId } = req.params;
+    const { comment } = req.body;
+
+    const xray: IXRay | null = await XRay.findById(xrayId);
+    if (!xray) {
+        res.status(404).json({ error: 'X-ray not found!' });
+        return;
+    }
+
+    // Ownership check: only the dentist who uploaded the X-ray can add a comment
+    if (xray.dentistId?.toString() !== dentistId) {
+        res.status(403).json({ error: 'Access denied: you do not own this X-ray.' });
+        return;
+    }
+
+    xray.detectionComment = comment;
+    await xray.save();
+
+    res.json(xray);
+});
+
+// ================= GET ALL PATIENTS =================
+export const getPatients = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+
+    const dentist: IDentist | null = await Dentist.findById(dentistId);
+    if (!dentist) {
+        res.status(404).json({ error: 'Dentist not found!' });
+        return;
+    }
+
+    // DB-level ownership: filter by dentistId rather than relying solely
+    // on the dentist.patients reference array.
+    const patientIds = dentist.patients.map(p => p.patientId);
+    const patients = await Patient.find({
+        _id: { $in: patientIds },
+        dentistId, // ensures only this dentist's patients are returned
+    });
+
+    res.json(patients);
+});
+
+// ================= DELETE PATIENT =================
+export const deletePatient = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+    const { patientClinicId } = req.params;
+
+    const dentist: IDentist | null = await Dentist.findById(dentistId);
+    if (!dentist) {
+        res.status(404).json({ error: 'Dentist not found!' });
+        return;
+    }
+
+    const patientIndex = _.findIndex(
+        dentist.patients,
+        (p) => p.patientClinicId === Number(patientClinicId)
+    );
+    if (patientIndex === -1) {
+        res.status(404).json({ error: 'Patient not found!' });
+        return;
+    }
+
+    const patientId = dentist.patients[patientIndex].patientId;
+
+    // Delete all x-rays belonging to this patient
+    await XRay.deleteMany({ patientId });
+
+    // Delete the patient document (ownership enforced by dentistId filter)
+    await Patient.findOneAndDelete({ _id: patientId, dentistId });
+
+    // Remove from dentist's patients array
+    dentist.patients.splice(patientIndex, 1);
+    await dentist.save();
+
+    res.json({ message: 'Patient and all associated X-rays deleted successfully.' });
+});
+
+// ================= DELETE X-RAY =================
+export const deleteXray = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+    const { xrayId } = req.params;
+
+    const xray: IXRay | null = await XRay.findById(xrayId);
+    if (!xray) {
+        res.status(404).json({ error: 'X-ray not found!' });
+        return;
+    }
+
+    if (xray.dentistId?.toString() !== dentistId) {
+        res.status(403).json({ error: 'Access denied: you do not own this X-ray.' });
+        return;
+    }
+
+    // Remove xray ref from patient
+    await Patient.updateOne(
+        { _id: xray.patientId },
+        { $pull: { xRays: { xrayId: xray._id } } }
+    );
+
+    // (Optional) Implement Cloudinary deletion here if required.
+
+    await XRay.findByIdAndDelete(xrayId);
+
+    res.json({ message: 'X-ray deleted successfully.' });
+});

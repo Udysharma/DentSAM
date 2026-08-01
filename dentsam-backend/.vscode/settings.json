@@ -1,0 +1,28 @@
+{
+  "files.eol": "\n",
+  "eslint.enable": true,
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+  "eslint.workingDirectories": [
+    {
+      "mode": "auto"
+    }
+  ],
+  "[typescript]": {
+    "editor.tabSize": 2,
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "cSpell.words": [
+    "Dentect",
+    "fieldname",
+    "maxlength",
+    "middlewares",
+    "MODELURL",
+    "MONGOURI",
+    "xrays"
+  ]
+}

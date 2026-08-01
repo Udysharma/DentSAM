@@ -1,0 +1,10 @@
+{
+  "buildCommand": "cd dentsam-frontend && npm install && npm run build",
+  "outputDirectory": "dentsam-frontend/dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
