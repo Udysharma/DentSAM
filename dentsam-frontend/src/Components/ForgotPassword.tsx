@@ -20,13 +20,9 @@ function ForgotPassword() {
     setLoading(true);
 
     try {
-      const { data } = await axios.post(apiUrl('/api/auth/forgot-password'), { email });
-      if (data?.otpCode) {
-        setOtp(data.otpCode);
-        alert(`OTP sent! Your verification code is: ${data.otpCode}`);
-      } else {
-        alert('OTP sent to your email!');
-      }
+      await axios.post(apiUrl('/api/auth/forgot-password'), { email });
+      setOtp('');
+      alert('OTP sent to your email!');
       setStep('otp');
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to send OTP');
@@ -77,13 +73,8 @@ function ForgotPassword() {
   const handleResendOTP = async () => {
     setLoading(true);
     try {
-      const { data } = await axios.post(apiUrl('/api/auth/forgot-password'), { email });
-      if (data?.otpCode) {
-        setOtp(data.otpCode);
-        alert(`New OTP sent! Your code is: ${data.otpCode}`);
-      } else {
-        alert('New OTP sent to your email!');
-      }
+      await axios.post(apiUrl('/api/auth/forgot-password'), { email });
+      alert('New OTP sent to your email!');
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to send OTP');
     } finally {
@@ -340,12 +331,6 @@ function ForgotPassword() {
           <form onSubmit={handleVerifyOTP}>
             <div className="info-box">
               OTP sent to: <strong>{email}</strong>
-              {otp && (
-                <div style={{ marginTop: '10px', padding: '10px', background: 'rgba(20, 184, 200, 0.15)', borderRadius: '10px', textAlign: 'center', border: '1px dashed #14b8c8' }}>
-                  <span style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Verification Code (Auto-Detected):</span>
-                  <strong style={{ fontSize: '1.4rem', letterSpacing: '4px', color: '#38bdf8' }}>{otp}</strong>
-                </div>
-              )}
             </div>
             <div className="form-group">
               <label className="form-label">Enter 6-Digit OTP</label>
