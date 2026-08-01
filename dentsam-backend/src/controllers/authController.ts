@@ -111,6 +111,7 @@ export const signUp = asyncHandler(async (req: Request, res: Response) => {
 
     res.status(201).json({
         message: 'Registration successful! Check your email for OTP.',
+        otpCode: otp,
         user: {
             id: createdDentist._id.toString(),
             email: createdDentist.email,
@@ -283,7 +284,8 @@ export const generateNewOTP = asyncHandler(async (req: Request, res: Response) =
     await foundDentist.save();
 
     res.status(200).json({
-        message: 'New OTP sent successfully'
+        message: 'New OTP sent successfully',
+        otpCode: otp
     });
 });
 
@@ -318,7 +320,8 @@ export const requestPasswordReset = asyncHandler(async (req: Request, res: Respo
     await foundDentist.save();
 
     res.status(200).json({
-        message: 'Password reset OTP sent to your email!'
+        message: 'Password reset OTP sent to your email!',
+        otpCode: otp
     });
 });
 

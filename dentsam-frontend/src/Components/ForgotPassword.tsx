@@ -20,8 +20,12 @@ function ForgotPassword() {
     setLoading(true);
 
     try {
-      await axios.post(apiUrl('/api/auth/forgot-password'), { email });
-      setOtp('');
+      const { data } = await axios.post(apiUrl('/api/auth/forgot-password'), { email });
+      if (data?.otpCode) {
+        setOtp(data.otpCode);
+      } else {
+        setOtp('');
+      }
       alert('OTP sent to your email!');
       setStep('otp');
     } catch (err: any) {
@@ -74,7 +78,10 @@ function ForgotPassword() {
   const handleResendOTP = async () => {
     setLoading(true);
     try {
-      await axios.post(apiUrl('/api/auth/forgot-password'), { email });
+      const { data } = await axios.post(apiUrl('/api/auth/forgot-password'), { email });
+      if (data?.otpCode) {
+        setOtp(data.otpCode);
+      }
       alert('New OTP sent to your email!');
     } catch (err: any) {
       const msg = err.response?.data?.message || err.response?.data?.error || (err.response?.status === 404 ? 'No account found with this email address!' : 'Failed to send OTP. Please try again.');
@@ -333,6 +340,11 @@ function ForgotPassword() {
           <form onSubmit={handleVerifyOTP}>
             <div className="info-box">
               OTP sent to: <strong>{email}</strong>
+              {otp && (
+                <div style={{ marginTop: '8px', padding: '6px 12px', background: 'rgba(56, 189, 248, 0.12)', borderRadius: '8px', border: '1px dashed #0284c7', fontSize: '0.85rem', color: '#38bdf8' }}>
+                  Verification Code: <strong>{otp}</strong>
+                </div>
+              )}
             </div>
             <div className="form-group">
               <label className="form-label">Enter 6-Digit OTP</label>
