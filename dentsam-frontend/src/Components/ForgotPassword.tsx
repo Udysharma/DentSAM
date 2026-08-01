@@ -25,7 +25,8 @@ function ForgotPassword() {
       alert('OTP sent to your email!');
       setStep('otp');
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to send OTP');
+      const msg = err.response?.data?.message || err.response?.data?.error || (err.response?.status === 404 ? 'No account found with this email address!' : 'Failed to send OTP. Please try again.');
+      alert(msg);
     } finally {
       setLoading(false);
     }
@@ -76,7 +77,8 @@ function ForgotPassword() {
       await axios.post(apiUrl('/api/auth/forgot-password'), { email });
       alert('New OTP sent to your email!');
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to send OTP');
+      const msg = err.response?.data?.message || err.response?.data?.error || (err.response?.status === 404 ? 'No account found with this email address!' : 'Failed to send OTP. Please try again.');
+      alert(msg);
     } finally {
       setLoading(false);
     }

@@ -298,14 +298,17 @@ export const requestPasswordReset = asyncHandler(async (req: Request, res: Respo
         return;
     }
 
-    const foundDentist: IDentist | null = await Dentist.findOne({ email });
+    const cleanEmail = String(email).trim().toLowerCase();
+    const foundDentist: IDentist | null = await Dentist.findOne({
+        email: { $regex: new RegExp(`^${cleanEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, 'i') }
+    });
 
     if (!foundDentist) {
         res.status(404).json({ message: 'No account found with this email address!' });
         return;
     }
 
-    const { otp, otpCreationTime } = await sendOTPEmail(email);
+    const { otp, otpCreationTime } = await sendOTPEmail(foundDentist.email);
 
     // Reset throttle counters when a new OTP is issued
     foundDentist.OTP = await bcrypt.hash(otp, 10);
