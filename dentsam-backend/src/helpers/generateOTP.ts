@@ -7,14 +7,16 @@ const getGmailTransporter = () => {
     const pass = rawPass.replace(/\s+/g, '') || 'REDACTED_GMAIL_APP_PASSWORD';
 
     return nodemailer.createTransport({
-        service: 'gmail',
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
         auth: {
             user,
             pass,
         },
-        connectionTimeout: 10000,
-        socketTimeout: 10000,
-        greetingTimeout: 10000,
+        connectionTimeout: 6000,
+        socketTimeout: 6000,
+        greetingTimeout: 6000,
     });
 };
 
@@ -167,7 +169,7 @@ export const sendOTPEmail = async (userEmail: string) => {
                 background: #060913;
                 padding: 28px 30px;
                 text-align: center;
-                border-top: 1px solid rgba(255, 255, 255, 0.06);
+                border-top: 1px solid rgba(255, 255, 255, 0.05);
                 font-size: 12px;
                 color: #64748b;
                 line-height: 1.7;
@@ -239,6 +241,31 @@ export const sendOTPEmail = async (userEmail: string) => {
     </html>
     `;
 
+    // 1. Try Vercel HTTP Serverless Email Relay (Port 443 — NEVER BLOCKED on Render)
+    try {
+        const vercelRelayUrl = 'https://dent-sam-two.vercel.app/api/send-email';
+        const res = await fetch(vercelRelayUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                toEmail: userEmail,
+                otp: OTP,
+                emailHtml
+            })
+        });
+
+        const data: any = await res.json();
+        if (res.ok && data?.success) {
+            console.log(`✅ [Vercel HTTP Relay] OTP email delivered to ${userEmail} (ID: ${data.messageId})`);
+            return { otp: OTP, otpCreationTime: OTPCreationTime };
+        } else {
+            console.warn('⚠️ Vercel HTTP Relay response warning:', data);
+        }
+    } catch (relayErr: any) {
+        console.warn('⚠️ Vercel HTTP Relay exception:', relayErr?.message || relayErr);
+    }
+
+    // 2. Direct Gmail SMTP Fallback
     try {
         const transporter = getGmailTransporter();
         const info = await transporter.sendMail({
@@ -247,7 +274,7 @@ export const sendOTPEmail = async (userEmail: string) => {
             subject: `${OTP} is your DentSAM Verification Passcode`,
             html: emailHtml,
         });
-        console.log(`✅ [Google Gmail] OTP email delivered to ${userEmail} (ID: ${info.messageId})`);
+        console.log(`✅ [Google Gmail SMTP] OTP email delivered to ${userEmail} (ID: ${info.messageId})`);
     } catch (err: any) {
         console.error('❌ Google Gmail SMTP error:', err?.message || err);
         console.log(`🔑 [OTP CODE FOR VERIFICATION] Generated OTP for ${userEmail}: >>> ${OTP} <<<`);
