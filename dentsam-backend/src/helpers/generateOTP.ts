@@ -72,33 +72,27 @@ export const sendOTPEmail = async (userEmail: string) => {
                 margin: 30px auto;
                 background: #0f172a;
                 border-radius: 20px;
-                border: 1px solid rgba(56, 189, 248, 0.25);
-                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(14, 165, 233, 0.15);
+                border: 1px solid rgba(6, 182, 212, 0.3);
+                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 30px rgba(6, 182, 212, 0.15);
                 overflow: hidden;
             }
             .header {
-                background: linear-gradient(135deg, #0284c7 0%, #0369a1 50%, #1e1b4b 100%);
+                background: linear-gradient(135deg, #0f172a 0%, #0369a1 50%, #0f172a 100%);
                 padding: 36px 30px;
                 text-align: center;
-            }
-            .brand-logo {
-                font-size: 28px;
-                font-weight: 900;
-                letter-spacing: 2px;
-                color: #ffffff;
-                text-transform: uppercase;
-                margin: 0;
+                border-bottom: 1px solid rgba(6, 182, 212, 0.2);
             }
             .brand-badge {
                 display: inline-block;
-                margin-top: 8px;
+                margin-top: 10px;
                 padding: 4px 14px;
-                background: rgba(255, 255, 255, 0.15);
+                background: rgba(6, 182, 212, 0.15);
+                border: 1px solid rgba(6, 182, 212, 0.3);
                 backdrop-filter: blur(8px);
                 border-radius: 20px;
                 font-size: 11px;
                 font-weight: 700;
-                color: #e0f2fe;
+                color: #38bdf8;
                 letter-spacing: 1px;
                 text-transform: uppercase;
             }
@@ -120,7 +114,7 @@ export const sendOTPEmail = async (userEmail: string) => {
             }
             .otp-box {
                 background: #090d16;
-                border: 1px solid rgba(56, 189, 248, 0.3);
+                border: 1px solid rgba(6, 182, 212, 0.3);
                 border-radius: 16px;
                 padding: 24px 16px;
                 margin-bottom: 28px;
@@ -139,10 +133,10 @@ export const sendOTPEmail = async (userEmail: string) => {
                 font-weight: 800;
                 color: #38bdf8;
                 background: #1e293b;
-                border: 1.5px solid #0284c7;
+                border: 1.5px solid #06b6d4;
                 border-radius: 12px;
                 text-align: center;
-                box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+                box-shadow: 0 0 15px rgba(6, 182, 212, 0.25);
             }
             .expiry-badge {
                 display: inline-block;
@@ -162,7 +156,7 @@ export const sendOTPEmail = async (userEmail: string) => {
                 padding: 16px;
                 background: #090d16;
                 border-radius: 12px;
-                border-left: 3px solid #0284c7;
+                border-left: 3px solid #06b6d4;
                 text-align: left;
             }
             .footer {
@@ -183,11 +177,20 @@ export const sendOTPEmail = async (userEmail: string) => {
     <body>
         <div class="container">
             <div class="header">
-                <div class="brand-logo">
-                    🦷 DENTSAM
-                </div>
+                <table align="center" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto;">
+                    <tr>
+                        <td style="vertical-align: middle; padding-right: 10px;">
+                            <img src="https://cdn-icons-png.flaticon.com/512/3063/3063231.png" alt="DentSAM Logo" style="width: 38px; height: 38px; filter: invert(1) drop-shadow(0 0 8px rgba(6, 182, 212, 0.8)); display: block;">
+                        </td>
+                        <td style="vertical-align: middle;">
+                            <span style="font-size: 28px; font-weight: 800; color: #ffffff; letter-spacing: 0.5px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+                                Dent<span style="color: #06b6d4;">SAM</span>
+                            </span>
+                        </td>
+                    </tr>
+                </table>
                 <div>
-                    <span class="brand-badge">AI Dental Diagnostics</span>
+                    <span class="brand-badge">AI Dental Diagnostics & Security</span>
                 </div>
             </div>
             <div class="body-content">
