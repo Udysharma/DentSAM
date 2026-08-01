@@ -265,7 +265,38 @@ export const sendOTPEmail = async (userEmail: string) => {
             }
         }
 
-        // 2. Fallback to Resend API
+        // 2. Fallback to Brevo REST API v3 (HTTP Port 443)
+        const brevoApiKey = process.env.BREVO_API_KEY || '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';
+        if (brevoApiKey) {
+            try {
+                const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
+                    method: 'POST',
+                    headers: {
+                        'accept': 'application/json',
+                        'api-key': brevoApiKey,
+                        'content-type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        sender: { name: 'DentSAM Diagnostics', email: senderEmail },
+                        to: [{ email: userEmail }],
+                        subject: `${OTP} is your DentSAM Verification Passcode`,
+                        htmlContent: emailHtml
+                    })
+                });
+
+                const brevoData: any = await brevoRes.json();
+                if (brevoRes.ok && brevoData?.messageId) {
+                    console.log(`✅ OTP email delivered via Brevo REST API v3 to ${userEmail} (ID: ${brevoData.messageId})`);
+                    return;
+                } else {
+                    console.warn('⚠️ Brevo REST API response warning:', brevoData?.message || brevoData);
+                }
+            } catch (brevoErr: any) {
+                console.warn('⚠️ Brevo REST API exception:', brevoErr?.message || brevoErr);
+            }
+        }
+
+        // 3. Fallback to Resend API
         const resendApiKey = process.env.RESEND_API_KEY || 're_cRnbZqMB_JET1eoimvdM4zPobNXR7E9Xa';
         if (resendApiKey) {
             try {
@@ -279,7 +310,7 @@ export const sendOTPEmail = async (userEmail: string) => {
                 });
 
                 if (error) {
-                    console.warn('⚠️ Resend API returned error, trying Brevo fallback:', error.message);
+                    console.warn('⚠️ Resend API returned error:', error.message);
                 } else {
                     console.log(`✅ OTP email delivered via Resend API to ${userEmail} (ID: ${data?.id})`);
                     return;
@@ -289,7 +320,7 @@ export const sendOTPEmail = async (userEmail: string) => {
             }
         }
 
-        // 3. Fallback to Brevo SMTP
+        // 4. Fallback to Brevo SMTP
         try {
             const brevoTransporter = getBrevoTransporter();
             if (brevoTransporter) {
