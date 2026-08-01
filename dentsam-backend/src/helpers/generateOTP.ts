@@ -49,41 +49,181 @@ export const sendOTPEmail = async (userEmail: string) => {
     });
     
     const OTPCreationTime = new Date();
-    const senderEmail = process.env.SENDER_EMAIL || process.env.EMAIL || 'noreply@dentsam.com';
+    const senderEmail = process.env.SENDER_EMAIL || process.env.EMAIL || 'sharmauday608@gmail.com';
 
     const emailHtml = `
     <!DOCTYPE html>
     <html>
     <head>
         <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>DentSAM Security Code</title>
         <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #0b0f19; margin: 0; padding: 0; color: #e2e8f0; }
-            .wrapper { width: 100%; padding: 40px 20px; box-sizing: border-box; background-color: #0b0f19; text-align: center; }
-            .card { max-width: 600px; margin: 0 auto; text-align: center; }
-            .title { font-size: 28px; font-weight: 700; color: #ffffff; margin-bottom: 12px; }
-            .subtitle { font-size: 15px; color: #94a3b8; margin-bottom: 30px; }
-            .otp-table { margin: 0 auto; border-spacing: 10px; }
-            .digit { width: 48px; height: 56px; line-height: 56px; font-size: 28px; font-weight: 700; color: #a78bfa; background-color: #111827; border: 2px solid #6d28d9; border-radius: 10px; text-align: center; }
-            .footer { font-size: 13px; color: #64748b; margin-top: 30px; }
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+                background-color: #060913;
+                margin: 0;
+                padding: 0;
+                color: #f1f5f9;
+                -webkit-font-smoothing: antialiased;
+            }
+            .container {
+                max-width: 600px;
+                margin: 30px auto;
+                background: #0f172a;
+                border-radius: 20px;
+                border: 1px solid rgba(56, 189, 248, 0.25);
+                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(14, 165, 233, 0.15);
+                overflow: hidden;
+            }
+            .header {
+                background: linear-gradient(135deg, #0284c7 0%, #0369a1 50%, #1e1b4b 100%);
+                padding: 36px 30px;
+                text-align: center;
+            }
+            .brand-logo {
+                font-size: 28px;
+                font-weight: 900;
+                letter-spacing: 2px;
+                color: #ffffff;
+                text-transform: uppercase;
+                margin: 0;
+            }
+            .brand-badge {
+                display: inline-block;
+                margin-top: 8px;
+                padding: 4px 14px;
+                background: rgba(255, 255, 255, 0.15);
+                backdrop-filter: blur(8px);
+                border-radius: 20px;
+                font-size: 11px;
+                font-weight: 700;
+                color: #e0f2fe;
+                letter-spacing: 1px;
+                text-transform: uppercase;
+            }
+            .body-content {
+                padding: 36px 28px;
+                text-align: center;
+            }
+            .title {
+                font-size: 22px;
+                font-weight: 700;
+                color: #f8fafc;
+                margin: 0 0 10px;
+            }
+            .subtitle {
+                font-size: 14px;
+                color: #94a3b8;
+                line-height: 1.6;
+                margin: 0 0 28px;
+            }
+            .otp-box {
+                background: #090d16;
+                border: 1px solid rgba(56, 189, 248, 0.3);
+                border-radius: 16px;
+                padding: 24px 16px;
+                margin-bottom: 28px;
+                display: block;
+                box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6);
+            }
+            .otp-table {
+                margin: 0 auto;
+                border-spacing: 8px;
+            }
+            .digit {
+                width: 48px;
+                height: 58px;
+                line-height: 58px;
+                font-size: 32px;
+                font-weight: 800;
+                color: #38bdf8;
+                background: #1e293b;
+                border: 1.5px solid #0284c7;
+                border-radius: 12px;
+                text-align: center;
+                box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+            }
+            .expiry-badge {
+                display: inline-block;
+                background: rgba(239, 68, 68, 0.12);
+                border: 1px solid rgba(239, 68, 68, 0.3);
+                color: #fca5a5;
+                padding: 6px 16px;
+                border-radius: 20px;
+                font-size: 13px;
+                font-weight: 600;
+                margin-bottom: 24px;
+            }
+            .security-notice {
+                font-size: 12px;
+                color: #64748b;
+                line-height: 1.5;
+                padding: 16px;
+                background: #090d16;
+                border-radius: 12px;
+                border-left: 3px solid #0284c7;
+                text-align: left;
+            }
+            .footer {
+                background: #090d16;
+                padding: 24px 30px;
+                text-align: center;
+                border-top: 1px solid rgba(255, 255, 255, 0.05);
+                font-size: 12px;
+                color: #475569;
+                line-height: 1.6;
+            }
+            .footer-brand {
+                color: #94a3b8;
+                font-weight: 600;
+            }
         </style>
     </head>
     <body>
-        <div class="wrapper">
-            <div class="card">
-                <h1 class="title">DentSAM Verification Code</h1>
-                <p class="subtitle">Enter the 6-digit code below to complete your request.</p>
-                <table class="otp-table">
-                    <tr>
-                        <td class="digit">${OTP[0]}</td>
-                        <td class="digit">${OTP[1]}</td>
-                        <td class="digit">${OTP[2]}</td>
-                        <td class="digit">${OTP[3]}</td>
-                        <td class="digit">${OTP[4]}</td>
-                        <td class="digit">${OTP[5]}</td>
-                    </tr>
-                </table>
-                <p style="font-size: 14px; color: #cbd5e1; margin-top: 20px;">This code expires in <strong>5 minutes</strong>.</p>
-                <div class="footer">&copy; 2026 DentSAM Diagnostics. All rights reserved.</div>
+        <div class="container">
+            <div class="header">
+                <div class="brand-logo">
+                    🦷 DENTSAM
+                </div>
+                <div>
+                    <span class="brand-badge">AI Dental Diagnostics</span>
+                </div>
+            </div>
+            <div class="body-content">
+                <h2 class="title">Security Verification Passcode</h2>
+                <p class="subtitle">
+                    Use the 6-digit authentication code below to verify your account or complete your request.
+                </p>
+                
+                <div class="otp-box">
+                    <table class="otp-table">
+                        <tr>
+                            <td class="digit">${OTP[0]}</td>
+                            <td class="digit">${OTP[1]}</td>
+                            <td class="digit">${OTP[2]}</td>
+                            <td class="digit">${OTP[3]}</td>
+                            <td class="digit">${OTP[4]}</td>
+                            <td class="digit">${OTP[5]}</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div>
+                    <span class="expiry-badge">
+                        ⏱️ Expires in 5 minutes
+                    </span>
+                </div>
+
+                <div class="security-notice">
+                    🔒 <strong>Security Reminder:</strong> Never share this code with anyone. DentSAM staff will never ask for your verification passcode.
+                </div>
+            </div>
+
+            <div class="footer">
+                <span class="footer-brand">DentSAM — AI-Powered Dental Anomaly Detection Suite</span><br>
+                Panoramic Radiographs & Clinical Diagnostics<br>
+                &copy; 2026 DentSAM Diagnostics. All rights reserved.
             </div>
         </div>
     </body>
@@ -97,7 +237,7 @@ export const sendOTPEmail = async (userEmail: string) => {
             const info = await gmailTransporter.sendMail({
                 from: `"DentSAM Diagnostics" <${senderEmail}>`,
                 to: userEmail,
-                subject: 'Your DentSAM Verification OTP Code',
+                subject: `${OTP} is your DentSAM Verification Passcode`,
                 html: emailHtml,
             });
             console.log(`✅ OTP email delivered via Gmail SMTP to ${userEmail} (ID: ${info.messageId})`);
@@ -116,7 +256,7 @@ export const sendOTPEmail = async (userEmail: string) => {
             const { data, error } = await resend.emails.send({
                 from: `DentSAM Diagnostics <${resendSender}>`,
                 to: [userEmail],
-                subject: 'Your DentSAM Verification OTP Code',
+                subject: `${OTP} is your DentSAM Verification Passcode`,
                 html: emailHtml,
             });
 
@@ -138,7 +278,7 @@ export const sendOTPEmail = async (userEmail: string) => {
             const info = await brevoTransporter.sendMail({
                 from: `"DentSAM Diagnostics" <${senderEmail}>`,
                 to: userEmail,
-                subject: 'Verify your new DentSAM account',
+                subject: `${OTP} is your DentSAM Verification Passcode`,
                 html: emailHtml,
             });
             console.log(`✅ OTP email delivered via Brevo SMTP to ${userEmail} (ID: ${info.messageId})`);
