@@ -2,7 +2,21 @@ import nodemailer from 'nodemailer';
 import OTPGenerator from 'otp-generator';
 import { Resend } from 'resend';
 
-const getTransporter = () => {
+const getGmailTransporter = () => {
+    const user = process.env.EMAIL || process.env.SENDER_EMAIL || 'sharmauday608@gmail.com';
+    const rawPass = process.env.PASSWORD || 'zcpzpoopbmrwfqhy';
+    const pass = rawPass.replace(/\s+/g, '');
+
+    return nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+            user,
+            pass,
+        },
+    });
+};
+
+const getBrevoTransporter = () => {
     const host = process.env.BREVO_SMTP_HOST || 'smtp-relay.brevo.com';
     const port = Number(process.env.BREVO_SMTP_PORT || 587);
     const user = process.env.BREVO_SMTP_USER || 'b41318001@smtp-brevo.com';
@@ -27,7 +41,7 @@ export const sendOTPEmail = async (userEmail: string) => {
     });
     
     const OTPCreationTime = new Date();
-    const resendApiKey = process.env.RESEND_API_KEY || 're_cRnbZqMB_JET1eoimvdM4zPobNXR7E9Xa';
+    const senderEmail = process.env.SENDER_EMAIL || process.env.EMAIL || 'sharmauday608@gmail.com';
 
     const emailHtml = `
     <!DOCTYPE html>
@@ -68,7 +82,24 @@ export const sendOTPEmail = async (userEmail: string) => {
     </html>
     `;
 
-    // 1. Try Resend API first (fastest, reliable HTTP REST API)
+    // 1. Try Gmail SMTP first (Direct, verified delivery to ANY recipient email inbox)
+    try {
+        const gmailTransporter = getGmailTransporter();
+        const info = await gmailTransporter.sendMail({
+            from: `"DentSAM Diagnostics" <${senderEmail}>`,
+            to: userEmail,
+            subject: 'Your DentSAM Verification OTP Code',
+            html: emailHtml,
+        });
+
+        console.log(`✅ OTP email delivered via Gmail SMTP to ${userEmail} (ID: ${info.messageId})`);
+        return { otp: OTP, otpCreationTime: OTPCreationTime };
+    } catch (gmailErr: any) {
+        console.warn('⚠️ Gmail SMTP failed, attempting Resend API fallback:', gmailErr?.message || gmailErr);
+    }
+
+    // 2. Fallback to Resend API
+    const resendApiKey = process.env.RESEND_API_KEY || 're_cRnbZqMB_JET1eoimvdM4zPobNXR7E9Xa';
     if (resendApiKey) {
         try {
             const resend = new Resend(resendApiKey);
@@ -81,7 +112,7 @@ export const sendOTPEmail = async (userEmail: string) => {
             });
 
             if (error) {
-                console.warn('⚠️ Resend API returned error, trying Nodemailer fallback:', error.message);
+                console.warn('⚠️ Resend API returned error, trying Brevo fallback:', error.message);
             } else {
                 console.log(`✅ OTP email delivered via Resend API to ${userEmail} (ID: ${data?.id})`);
                 return { otp: OTP, otpCreationTime: OTPCreationTime };
@@ -91,19 +122,17 @@ export const sendOTPEmail = async (userEmail: string) => {
         }
     }
 
-    // 2. Fallback to Nodemailer (Brevo / Gmail SMTP)
+    // 3. Fallback to Brevo SMTP
     try {
-        const transporter = getTransporter();
-        const senderEmail = process.env.SENDER_EMAIL || process.env.EMAIL || 'sharmauday608@gmail.com';
-
-        const info = await transporter.sendMail({
+        const brevoTransporter = getBrevoTransporter();
+        const info = await brevoTransporter.sendMail({
             from: `"DentSAM Diagnostics" <${senderEmail}>`,
             to: userEmail,
             subject: 'Verify your new DentSAM account',
             html: emailHtml,
         });
 
-        console.log(`✅ OTP email delivered via Nodemailer SMTP to ${userEmail} (ID: ${info.messageId})`);
+        console.log(`✅ OTP email delivered via Brevo SMTP to ${userEmail} (ID: ${info.messageId})`);
     } catch (error: any) {
         console.error('❌ All email delivery methods failed:', error?.message || error);
         console.log(`🔑 [OTP CODE FOR VERIFICATION] Generated OTP for ${userEmail}: >>> ${OTP} <<<`);
