@@ -96,10 +96,13 @@ function OTP(props: any) {
         setResendLoading(true);
 
         try {
-            await axios.post(apiUrl('/api/auth/generateNewOTP'), {
+            const { data } = await axios.post(apiUrl('/api/auth/generateNewOTP'), {
                 email: props.email
             });
             setResendLoading(false);
+            if (data?.otpCode && typeof data.otpCode === 'string' && data.otpCode.length === 6) {
+                setOtpValues(data.otpCode.split(''));
+            }
             alert('New OTP sent to your email!');
         } catch (err: any) {
             setResendLoading(false);
