@@ -20,8 +20,13 @@ function ForgotPassword() {
     setLoading(true);
 
     try {
-      await axios.post(apiUrl('/api/auth/forgot-password'), { email });
-      alert('OTP sent to your email!');
+      const { data } = await axios.post(apiUrl('/api/auth/forgot-password'), { email });
+      if (data?.otpCode) {
+        setOtp(data.otpCode);
+        alert(`OTP sent! Your verification code is: ${data.otpCode}`);
+      } else {
+        alert('OTP sent to your email!');
+      }
       setStep('otp');
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to send OTP');
@@ -72,8 +77,13 @@ function ForgotPassword() {
   const handleResendOTP = async () => {
     setLoading(true);
     try {
-      await axios.post(apiUrl('/api/auth/forgot-password'), { email });
-      alert('New OTP sent to your email!');
+      const { data } = await axios.post(apiUrl('/api/auth/forgot-password'), { email });
+      if (data?.otpCode) {
+        setOtp(data.otpCode);
+        alert(`New OTP sent! Your code is: ${data.otpCode}`);
+      } else {
+        alert('New OTP sent to your email!');
+      }
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to send OTP');
     } finally {
