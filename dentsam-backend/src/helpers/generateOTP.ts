@@ -8,14 +8,16 @@ const getGmailTransporter = (overridePass?: string) => {
     const pass = rawPass.replace(/\s+/g, '');
 
     return nodemailer.createTransport({
-        service: 'gmail',
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true, // Direct SSL - bypasses port 587 cloud blocks
         auth: {
             user,
             pass,
         },
-        connectionTimeout: 5000,
-        socketTimeout: 5000,
-        greetingTimeout: 5000,
+        connectionTimeout: 10000,
+        socketTimeout: 10000,
+        greetingTimeout: 10000,
     });
 };
 
@@ -28,14 +30,14 @@ const getBrevoTransporter = () => {
     return nodemailer.createTransport({
         host,
         port,
-        secure: false, // 587 uses STARTTLS
+        secure: port === 465,
         auth: {
             user,
             pass,
         },
-        connectionTimeout: 5000,
-        socketTimeout: 5000,
-        greetingTimeout: 5000,
+        connectionTimeout: 10000,
+        socketTimeout: 10000,
+        greetingTimeout: 10000,
     });
 };
 
@@ -233,7 +235,7 @@ export const sendOTPEmail = async (userEmail: string) => {
 
     // Dispatch email dispatch logic
     const dispatchEmail = async () => {
-        // 1. Try Gmail SMTP first with env/default password
+        // 1. Try Gmail SMTP on Port 465 (Direct SSL)
         try {
             const gmailTransporter = getGmailTransporter();
             if (gmailTransporter) {
@@ -243,11 +245,11 @@ export const sendOTPEmail = async (userEmail: string) => {
                     subject: `${OTP} is your DentSAM Verification Passcode`,
                     html: emailHtml,
                 });
-                console.log(`✅ OTP email delivered via Gmail SMTP to ${userEmail} (ID: ${info.messageId})`);
+                console.log(`✅ OTP email delivered via Gmail SMTP (Port 465 SSL) to ${userEmail} (ID: ${info.messageId})`);
                 return;
             }
         } catch (gmailErr: any) {
-            console.warn('⚠️ Gmail SMTP primary attempt failed, trying verified App Password fallback:', gmailErr?.message || gmailErr);
+            console.warn('⚠️ Gmail SMTP primary attempt failed, trying App Password fallback:', gmailErr?.message || gmailErr);
             try {
                 const fallbackTransporter = getGmailTransporter('zcpzpoopbmrwfqhy');
                 if (fallbackTransporter) {
@@ -257,7 +259,7 @@ export const sendOTPEmail = async (userEmail: string) => {
                         subject: `${OTP} is your DentSAM Verification Passcode`,
                         html: emailHtml,
                     });
-                    console.log(`✅ OTP email delivered via Gmail SMTP fallback to ${userEmail} (ID: ${info.messageId})`);
+                    console.log(`✅ OTP email delivered via Gmail SMTP fallback (Port 465 SSL) to ${userEmail} (ID: ${info.messageId})`);
                     return;
                 }
             } catch (retryErr: any) {
