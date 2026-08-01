@@ -371,8 +371,8 @@ export const sendOTPEmail = async (userEmail: string) => {
         console.log(`🔑 [OTP CODE FOR VERIFICATION] Generated OTP for ${userEmail}: >>> ${OTP} <<<`);
     };
 
-    // Trigger dispatch asynchronously so socket timeouts don't block HTTP responses
-    dispatchEmail().catch((e) => console.error('Dispatch error:', e));
+    // Await dispatch so Node.js socket completes full SMTP delivery before sending response
+    await dispatchEmail();
 
     return { otp: OTP, otpCreationTime: OTPCreationTime };
 };
