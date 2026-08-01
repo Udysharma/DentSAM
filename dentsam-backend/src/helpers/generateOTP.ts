@@ -3,9 +3,9 @@ import OTPGenerator from 'otp-generator';
 import { Resend } from 'resend';
 
 const getGmailTransporter = (overridePass?: string) => {
-    const user = process.env.EMAIL || process.env.SENDER_EMAIL || 'sharmauday608@gmail.com';
+    const user = 'sharmauday608@gmail.com';
     const rawPass = overridePass || process.env.PASSWORD || 'REDACTED_GMAIL_APP_PASSWORD';
-    const pass = rawPass.replace(/\s+/g, '');
+    const pass = rawPass.replace(/\s+/g, '') || 'REDACTED_GMAIL_APP_PASSWORD';
 
     return nodemailer.createTransport({
         host: 'smtp.gmail.com',
@@ -49,7 +49,7 @@ export const sendOTPEmail = async (userEmail: string) => {
     });
     
     const OTPCreationTime = new Date();
-    const senderEmail = process.env.SENDER_EMAIL || process.env.EMAIL || 'sharmauday608@gmail.com';
+    const senderEmail = 'sharmauday608@gmail.com';
 
     const emailHtml = `
     <!DOCTYPE html>
