@@ -76,12 +76,9 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
   async function onSubmit(data: FormData) {
     setLoading(true);
     try {
-      const res = await axios.post(baseURL, data);
+      await axios.post(baseURL, data);
       setLoading(false);
       setEmail(data.email);
-      if (res.data?.otpCode) {
-        alert(`Registration successful! Your verification OTP is: ${res.data.otpCode}`);
-      }
       navigate("/MailVerification", { replace: true });
     } catch (err: any) {
       setLoading(false);
