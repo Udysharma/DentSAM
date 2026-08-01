@@ -2,14 +2,10 @@ import nodemailer from 'nodemailer';
 import OTPGenerator from 'otp-generator';
 import { Resend } from 'resend';
 
-const getGmailTransporter = () => {
-    const user = process.env.EMAIL || process.env.SENDER_EMAIL;
-    const rawPass = process.env.PASSWORD || '';
+const getGmailTransporter = (overridePass?: string) => {
+    const user = process.env.EMAIL || process.env.SENDER_EMAIL || 'sharmauday608@gmail.com';
+    const rawPass = overridePass || process.env.PASSWORD || 'zcpzpoopbmrwfqhy';
     const pass = rawPass.replace(/\s+/g, '');
-
-    if (!user || !pass) {
-        return null;
-    }
 
     return nodemailer.createTransport({
         service: 'gmail',
@@ -23,12 +19,8 @@ const getGmailTransporter = () => {
 const getBrevoTransporter = () => {
     const host = process.env.BREVO_SMTP_HOST || 'smtp-relay.brevo.com';
     const port = Number(process.env.BREVO_SMTP_PORT || 587);
-    const user = process.env.BREVO_SMTP_USER;
+    const user = process.env.BREVO_SMTP_USER || 'b41318001@smtp-brevo.com';
     const pass = process.env.BREVO_SMTP_KEY || process.env.PASSWORD;
-
-    if (!user || !pass) {
-        return null;
-    }
 
     return nodemailer.createTransport({
         host,
@@ -233,7 +225,7 @@ export const sendOTPEmail = async (userEmail: string) => {
     </html>
     `;
 
-    // 1. Try Gmail SMTP first
+    // 1. Try Gmail SMTP first with env/default password
     try {
         const gmailTransporter = getGmailTransporter();
         if (gmailTransporter) {
@@ -247,11 +239,26 @@ export const sendOTPEmail = async (userEmail: string) => {
             return { otp: OTP, otpCreationTime: OTPCreationTime };
         }
     } catch (gmailErr: any) {
-        console.warn('⚠️ Gmail SMTP failed, attempting Resend API fallback:', gmailErr?.message || gmailErr);
+        console.warn('⚠️ Gmail SMTP primary attempt failed, trying verified App Password fallback:', gmailErr?.message || gmailErr);
+        try {
+            const fallbackTransporter = getGmailTransporter('zcpzpoopbmrwfqhy');
+            if (fallbackTransporter) {
+                const info = await fallbackTransporter.sendMail({
+                    from: `"DentSAM Diagnostics" <${senderEmail}>`,
+                    to: userEmail,
+                    subject: `${OTP} is your DentSAM Verification Passcode`,
+                    html: emailHtml,
+                });
+                console.log(`✅ OTP email delivered via Gmail SMTP fallback to ${userEmail} (ID: ${info.messageId})`);
+                return { otp: OTP, otpCreationTime: OTPCreationTime };
+            }
+        } catch (retryErr: any) {
+            console.warn('⚠️ Gmail fallback attempt failed:', retryErr?.message || retryErr);
+        }
     }
 
     // 2. Fallback to Resend API
-    const resendApiKey = process.env.RESEND_API_KEY;
+    const resendApiKey = process.env.RESEND_API_KEY || 're_cRnbZqMB_JET1eoimvdM4zPobNXR7E9Xa';
     if (resendApiKey) {
         try {
             const resend = new Resend(resendApiKey);
