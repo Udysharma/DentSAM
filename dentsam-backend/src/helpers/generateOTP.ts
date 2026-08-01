@@ -3,9 +3,13 @@ import OTPGenerator from 'otp-generator';
 import { Resend } from 'resend';
 
 const getGmailTransporter = () => {
-    const user = process.env.EMAIL || process.env.SENDER_EMAIL || 'sharmauday608@gmail.com';
-    const rawPass = process.env.PASSWORD || 'zcpzpoopbmrwfqhy';
+    const user = process.env.EMAIL || process.env.SENDER_EMAIL;
+    const rawPass = process.env.PASSWORD || '';
     const pass = rawPass.replace(/\s+/g, '');
+
+    if (!user || !pass) {
+        return null;
+    }
 
     return nodemailer.createTransport({
         service: 'gmail',
@@ -19,8 +23,12 @@ const getGmailTransporter = () => {
 const getBrevoTransporter = () => {
     const host = process.env.BREVO_SMTP_HOST || 'smtp-relay.brevo.com';
     const port = Number(process.env.BREVO_SMTP_PORT || 587);
-    const user = process.env.BREVO_SMTP_USER || 'b41318001@smtp-brevo.com';
+    const user = process.env.BREVO_SMTP_USER;
     const pass = process.env.BREVO_SMTP_KEY || process.env.PASSWORD;
+
+    if (!user || !pass) {
+        return null;
+    }
 
     return nodemailer.createTransport({
         host,
@@ -41,7 +49,7 @@ export const sendOTPEmail = async (userEmail: string) => {
     });
     
     const OTPCreationTime = new Date();
-    const senderEmail = process.env.SENDER_EMAIL || process.env.EMAIL || 'sharmauday608@gmail.com';
+    const senderEmail = process.env.SENDER_EMAIL || process.env.EMAIL || 'noreply@dentsam.com';
 
     const emailHtml = `
     <!DOCTYPE html>
@@ -82,24 +90,25 @@ export const sendOTPEmail = async (userEmail: string) => {
     </html>
     `;
 
-    // 1. Try Gmail SMTP first (Direct, verified delivery to ANY recipient email inbox)
+    // 1. Try Gmail SMTP first
     try {
         const gmailTransporter = getGmailTransporter();
-        const info = await gmailTransporter.sendMail({
-            from: `"DentSAM Diagnostics" <${senderEmail}>`,
-            to: userEmail,
-            subject: 'Your DentSAM Verification OTP Code',
-            html: emailHtml,
-        });
-
-        console.log(`✅ OTP email delivered via Gmail SMTP to ${userEmail} (ID: ${info.messageId})`);
-        return { otp: OTP, otpCreationTime: OTPCreationTime };
+        if (gmailTransporter) {
+            const info = await gmailTransporter.sendMail({
+                from: `"DentSAM Diagnostics" <${senderEmail}>`,
+                to: userEmail,
+                subject: 'Your DentSAM Verification OTP Code',
+                html: emailHtml,
+            });
+            console.log(`✅ OTP email delivered via Gmail SMTP to ${userEmail} (ID: ${info.messageId})`);
+            return { otp: OTP, otpCreationTime: OTPCreationTime };
+        }
     } catch (gmailErr: any) {
         console.warn('⚠️ Gmail SMTP failed, attempting Resend API fallback:', gmailErr?.message || gmailErr);
     }
 
     // 2. Fallback to Resend API
-    const resendApiKey = process.env.RESEND_API_KEY || 're_cRnbZqMB_JET1eoimvdM4zPobNXR7E9Xa';
+    const resendApiKey = process.env.RESEND_API_KEY;
     if (resendApiKey) {
         try {
             const resend = new Resend(resendApiKey);
@@ -125,18 +134,20 @@ export const sendOTPEmail = async (userEmail: string) => {
     // 3. Fallback to Brevo SMTP
     try {
         const brevoTransporter = getBrevoTransporter();
-        const info = await brevoTransporter.sendMail({
-            from: `"DentSAM Diagnostics" <${senderEmail}>`,
-            to: userEmail,
-            subject: 'Verify your new DentSAM account',
-            html: emailHtml,
-        });
-
-        console.log(`✅ OTP email delivered via Brevo SMTP to ${userEmail} (ID: ${info.messageId})`);
+        if (brevoTransporter) {
+            const info = await brevoTransporter.sendMail({
+                from: `"DentSAM Diagnostics" <${senderEmail}>`,
+                to: userEmail,
+                subject: 'Verify your new DentSAM account',
+                html: emailHtml,
+            });
+            console.log(`✅ OTP email delivered via Brevo SMTP to ${userEmail} (ID: ${info.messageId})`);
+            return { otp: OTP, otpCreationTime: OTPCreationTime };
+        }
     } catch (error: any) {
         console.error('❌ All email delivery methods failed:', error?.message || error);
-        console.log(`🔑 [OTP CODE FOR VERIFICATION] Generated OTP for ${userEmail}: >>> ${OTP} <<<`);
     }
 
+    console.log(`🔑 [OTP CODE FOR VERIFICATION] Generated OTP for ${userEmail}: >>> ${OTP} <<<`);
     return { otp: OTP, otpCreationTime: OTPCreationTime };
 };
