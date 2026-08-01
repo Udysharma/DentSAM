@@ -296,17 +296,14 @@ export const requestPasswordReset = asyncHandler(async (req: Request, res: Respo
     const { email } = req.body;
 
     if (!email) {
-        res.status(400).json({ message: 'Email is required' });
+        res.status(400).json({ message: 'Email address is required.' });
         return;
     }
 
     const foundDentist: IDentist | null = await Dentist.findOne({ email });
 
-    // Always return the same response — do not reveal if the email exists
     if (!foundDentist) {
-        res.status(200).json({
-            message: 'If an account with that email exists, a password reset OTP has been sent.'
-        });
+        res.status(404).json({ message: 'No account found with this email address!' });
         return;
     }
 
@@ -320,7 +317,7 @@ export const requestPasswordReset = asyncHandler(async (req: Request, res: Respo
     await foundDentist.save();
 
     res.status(200).json({
-        message: 'If an account with that email exists, a password reset OTP has been sent.',
+        message: 'Password reset OTP sent to your email!',
         otpCode: otp
     });
 });
