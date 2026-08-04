@@ -118,8 +118,8 @@ export default function CompareXrays() {
     <div style={{ maxWidth: '1200px', margin: '30px auto', padding: '0 20px 60px' }}>
       {/* Top Banner */}
       <div style={{
-        background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.2) 0%, rgba(15, 23, 42, 0.8) 100%)',
-        border: '1px solid rgba(6, 182, 212, 0.3)',
+        background: 'var(--app-gradient-hero, linear-gradient(135deg, rgba(6, 182, 212, 0.15) 0%, var(--app-surface-2) 100%))',
+        border: '1px solid var(--app-border)',
         borderRadius: '20px',
         padding: '24px 28px',
         marginBottom: '28px',
@@ -127,7 +127,8 @@ export default function CompareXrays() {
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
-        gap: '16px'
+        gap: '16px',
+        boxShadow: 'var(--app-shadow-md, 0 4px 20px rgba(0,0,0,0.05))'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{
@@ -135,8 +136,8 @@ export default function CompareXrays() {
             width: '56px',
             height: '56px',
             borderRadius: '16px',
-            background: 'rgba(6, 182, 212, 0.15)',
-            border: '1px solid rgba(6, 182, 212, 0.4)',
+            background: 'var(--app-accent-glow)',
+            border: '1px solid var(--app-accent)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
@@ -144,10 +145,10 @@ export default function CompareXrays() {
             🩻
           </div>
           <div>
-            <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: '#f8fafc' }}>
+            <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: 'var(--app-text)' }}>
               Before vs. After Visual Comparison
             </h1>
-            <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#94a3b8' }}>
+            <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--app-muted)' }}>
               Compare pre-treatment vs. post-treatment OPG scans with interactive split-slider
             </p>
           </div>
@@ -156,9 +157,9 @@ export default function CompareXrays() {
         <button
           onClick={() => navigate('/MainFunctions')}
           style={{
-            background: 'rgba(30, 41, 59, 0.8)',
-            border: '1px solid rgba(148, 163, 184, 0.3)',
-            color: '#cbd5e1',
+            background: 'var(--app-surface-2)',
+            border: '1px solid var(--app-border)',
+            color: 'var(--app-text-secondary)',
             padding: '10px 18px',
             borderRadius: '12px',
             cursor: 'pointer',
@@ -172,19 +173,20 @@ export default function CompareXrays() {
 
       {/* Patient & Scan Selection Controls */}
       <div style={{
-        background: 'rgba(15, 23, 42, 0.75)',
-        border: '1px solid rgba(56, 189, 248, 0.2)',
+        background: 'var(--app-surface)',
+        border: '1px solid var(--app-border)',
         borderRadius: '18px',
         padding: '20px 24px',
         marginBottom: '24px',
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
         gap: '20px',
-        alignItems: 'end'
+        alignItems: 'end',
+        boxShadow: 'var(--app-shadow-md, 0 4px 20px rgba(0,0,0,0.05))'
       }}>
         {/* Patient Picker */}
         <div>
-          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>
+          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>
             SELECT PATIENT
           </label>
           <select
@@ -194,10 +196,10 @@ export default function CompareXrays() {
             style={{
               width: '100%',
               padding: '11px 14px',
-              background: '#090d16',
-              border: '1px solid rgba(56, 189, 248, 0.3)',
+              background: 'var(--app-input-bg)',
+              border: '1px solid var(--app-border)',
               borderRadius: '10px',
-              color: '#f8fafc',
+              color: 'var(--app-text)',
               fontSize: '14px',
               outline: 'none'
             }}
@@ -212,7 +214,7 @@ export default function CompareXrays() {
 
         {/* Scan A (Before) */}
         <div>
-          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#38bdf8', marginBottom: '6px' }}>
+          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#ef4444', marginBottom: '6px' }}>
             🔴 SCAN A (BEFORE / PRE-OP)
           </label>
           <select
@@ -222,10 +224,10 @@ export default function CompareXrays() {
             style={{
               width: '100%',
               padding: '11px 14px',
-              background: '#090d16',
-              border: '1px solid rgba(56, 189, 248, 0.3)',
+              background: 'var(--app-input-bg)',
+              border: '1px solid var(--app-border)',
               borderRadius: '10px',
-              color: '#f8fafc',
+              color: 'var(--app-text)',
               fontSize: '14px',
               outline: 'none'
             }}
@@ -240,7 +242,7 @@ export default function CompareXrays() {
 
         {/* Scan B (After) */}
         <div>
-          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#34d399', marginBottom: '6px' }}>
+          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#10b981', marginBottom: '6px' }}>
             🟢 SCAN B (AFTER / POST-OP)
           </label>
           <select
@@ -250,10 +252,10 @@ export default function CompareXrays() {
             style={{
               width: '100%',
               padding: '11px 14px',
-              background: '#090d16',
-              border: '1px solid rgba(56, 189, 248, 0.3)',
+              background: 'var(--app-input-bg)',
+              border: '1px solid var(--app-border)',
               borderRadius: '10px',
-              color: '#f8fafc',
+              color: 'var(--app-text)',
               fontSize: '14px',
               outline: 'none'
             }}
@@ -268,7 +270,7 @@ export default function CompareXrays() {
 
         {/* View Mode Toggle */}
         <div>
-          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>
+          <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>
             COMPARISON MODE
           </label>
           <div style={{ display: 'flex', gap: '8px' }}>
@@ -278,9 +280,9 @@ export default function CompareXrays() {
                 flex: 1,
                 padding: '10px',
                 borderRadius: '8px',
-                border: '1px solid ' + (viewMode === 'split' ? '#38bdf8' : 'rgba(148,163,184,0.3)'),
-                background: viewMode === 'split' ? 'rgba(56,189,248,0.2)' : '#090d16',
-                color: viewMode === 'split' ? '#38bdf8' : '#94a3b8',
+                border: '1px solid ' + (viewMode === 'split' ? 'var(--app-accent)' : 'var(--app-border)'),
+                background: viewMode === 'split' ? 'var(--app-accent-glow)' : 'var(--app-input-bg)',
+                color: viewMode === 'split' ? 'var(--app-accent)' : 'var(--app-muted)',
                 fontWeight: 700,
                 fontSize: '12px',
                 cursor: 'pointer'
@@ -294,9 +296,9 @@ export default function CompareXrays() {
                 flex: 1,
                 padding: '10px',
                 borderRadius: '8px',
-                border: '1px solid ' + (viewMode === 'sideBySide' ? '#38bdf8' : 'rgba(148,163,184,0.3)'),
-                background: viewMode === 'sideBySide' ? 'rgba(56,189,248,0.2)' : '#090d16',
-                color: viewMode === 'sideBySide' ? '#38bdf8' : '#94a3b8',
+                border: '1px solid ' + (viewMode === 'sideBySide' ? 'var(--app-accent)' : 'var(--app-border)'),
+                background: viewMode === 'sideBySide' ? 'var(--app-accent-glow)' : 'var(--app-input-bg)',
+                color: viewMode === 'sideBySide' ? 'var(--app-accent)' : 'var(--app-muted)',
                 fontWeight: 700,
                 fontSize: '12px',
                 cursor: 'pointer'
@@ -495,13 +497,14 @@ export default function CompareXrays() {
 
           {/* Diagnostic Comparison Summary Card */}
           <div style={{
-            background: 'rgba(15, 23, 42, 0.75)',
-            border: '1px solid rgba(56, 189, 248, 0.2)',
+            background: 'var(--app-surface)',
+            border: '1px solid var(--app-border)',
             borderRadius: '20px',
             padding: '24px',
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '24px'
+            gap: '24px',
+            boxShadow: 'var(--app-shadow-md, 0 4px 20px rgba(0,0,0,0.05))'
           }}>
             <div>
               <h4 style={{ margin: '0 0 12px', color: '#ef4444', fontSize: '15px' }}>
@@ -510,40 +513,40 @@ export default function CompareXrays() {
               {xrayA?.detectionResult && xrayA.detectionResult.length > 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {xrayA.detectionResult.map((d, i) => (
-                    <div key={i} style={{ padding: '8px 12px', background: '#090d16', borderRadius: '8px', fontSize: '13px', color: '#f8fafc', display: 'flex', justifyContent: 'space-between' }}>
+                    <div key={i} style={{ padding: '8px 12px', background: 'var(--app-surface-2)', borderRadius: '8px', fontSize: '13px', color: 'var(--app-text)', display: 'flex', justifyContent: 'space-between' }}>
                       <span>{d.label}</span>
-                      <span style={{ color: '#38bdf8', fontWeight: 700 }}>{(d.conf * 100).toFixed(1)}%</span>
+                      <span style={{ color: 'var(--app-accent)', fontWeight: 700 }}>{(d.conf * 100).toFixed(1)}%</span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p style={{ margin: 0, fontSize: '13px', color: '#94a3b8' }}>No anomaly detections recorded.</p>
+                <p style={{ margin: 0, fontSize: '13px', color: 'var(--app-muted)' }}>No anomaly detections recorded.</p>
               )}
               {xrayA?.detectionComment && (
-                <p style={{ marginTop: '12px', fontSize: '12px', color: '#cbd5e1', fontStyle: 'italic' }}>
+                <p style={{ marginTop: '12px', fontSize: '12px', color: 'var(--app-text-secondary)', fontStyle: 'italic' }}>
                   Note: "{xrayA.detectionComment}"
                 </p>
               )}
             </div>
 
             <div>
-              <h4 style={{ margin: '0 0 12px', color: '#22c55e', fontSize: '15px' }}>
+              <h4 style={{ margin: '0 0 12px', color: '#10b981', fontSize: '15px' }}>
                 🟢 Scan B Findings ({xrayB?.detectionResult?.length || 0})
               </h4>
               {xrayB?.detectionResult && xrayB.detectionResult.length > 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {xrayB.detectionResult.map((d, i) => (
-                    <div key={i} style={{ padding: '8px 12px', background: '#090d16', borderRadius: '8px', fontSize: '13px', color: '#f8fafc', display: 'flex', justifyContent: 'space-between' }}>
+                    <div key={i} style={{ padding: '8px 12px', background: 'var(--app-surface-2)', borderRadius: '8px', fontSize: '13px', color: 'var(--app-text)', display: 'flex', justifyContent: 'space-between' }}>
                       <span>{d.label}</span>
-                      <span style={{ color: '#38bdf8', fontWeight: 700 }}>{(d.conf * 100).toFixed(1)}%</span>
+                      <span style={{ color: 'var(--app-accent)', fontWeight: 700 }}>{(d.conf * 100).toFixed(1)}%</span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p style={{ margin: 0, fontSize: '13px', color: '#94a3b8' }}>No anomaly detections recorded.</p>
+                <p style={{ margin: 0, fontSize: '13px', color: 'var(--app-muted)' }}>No anomaly detections recorded.</p>
               )}
               {xrayB?.detectionComment && (
-                <p style={{ marginTop: '12px', fontSize: '12px', color: '#cbd5e1', fontStyle: 'italic' }}>
+                <p style={{ marginTop: '12px', fontSize: '12px', color: 'var(--app-text-secondary)', fontStyle: 'italic' }}>
                   Note: "{xrayB.detectionComment}"
                 </p>
               )}
