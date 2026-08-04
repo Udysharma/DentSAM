@@ -764,7 +764,18 @@ function ImageUpload() {
                     {!fetchingPatient && patientStatus === 'not-found' && <span style={{ color: 'var(--app-danger)' }}>✗</span>}
                   </div>
                 </div>
-                {patientStatus === 'found' && <p style={{ fontSize: '0.7rem', color: 'var(--app-success)', margin: '4px 0 0', fontWeight: 600 }}>{patientName} ({patientSex || 'N/A'}, {patientAge ? patientAge + ' yrs' : 'N/A'})</p>}
+                {patientStatus === 'found' && (
+                  <div style={{ marginTop: 6, padding: '8px 10px', background: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.25)', borderRadius: 8 }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--app-success)', fontWeight: 700, marginBottom: 2 }}>
+                      ✓ {patientName}
+                    </div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--app-text-secondary)', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      <span>Sex: <strong style={{ color: 'var(--app-text)' }}>{patientSex || 'N/A'}</strong></span>
+                      <span>Age: <strong style={{ color: 'var(--app-text)' }}>{patientAge ? patientAge + ' yrs' : 'N/A'}</strong></span>
+                      {patientDob && <span>DOB: <strong style={{ color: 'var(--app-accent)' }}>{patientDob}</strong></span>}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>
