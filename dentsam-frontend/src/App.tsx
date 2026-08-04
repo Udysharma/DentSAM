@@ -69,6 +69,20 @@ function ThemedToaster() {
   return <Toaster theme={theme as 'light'|'dark'|'system'} richColors position="bottom-right" closeButton />;
 }
 
+import api from './lib/axiosInstance';
+
+// ── Server Warmup Handler ───────────────────────────────────────────────────
+// Render Free Tier sleeps after 15m inactivity. Pinging /api/health on app load
+// wakes up the backend in parallel while the user navigates.
+function ServerWarmupHandler() {
+  useEffect(() => {
+    api.get('/api/health').catch(() => {
+      // Background warmup — fail silently
+    });
+  }, []);
+  return null;
+}
+
 // ── OAuth hash-token extractor ────────────────────────────────────────────────
 // The backend redirects to /MainFunctions#token=<jwt> (hash fragment).
 // Hash fragments are never sent to servers or logged, unlike query params.
@@ -159,6 +173,8 @@ function App() {
           <ErrorBoundary>
             {/* Extracts token from URL hash on Google OAuth callback */}
             <OAuthTokenHandler />
+            {/* Wakes up Render backend if sleeping */}
+            <ServerWarmupHandler />
             <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--app-bg)', color: 'var(--app-text)' }}>
               <NavProgressBar />
               <NavBar />
