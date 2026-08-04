@@ -2,9 +2,9 @@ import nodemailer from 'nodemailer';
 import OTPGenerator from 'otp-generator';
 
 const getGmailTransporter = () => {
-    const user = process.env.EMAIL || process.env.SENDER_EMAIL || 'sharmauday608@gmail.com';
-    const rawPass = process.env.PASSWORD || 'REDACTED_GMAIL_APP_PASSWORD';
-    const pass = rawPass.replace(/\s+/g, '') || 'REDACTED_GMAIL_APP_PASSWORD';
+    const user = process.env.EMAIL || process.env.SENDER_EMAIL;
+    const rawPass = process.env.PASSWORD || '';
+    const pass = rawPass.replace(/\s+/g, '');
 
     return nodemailer.createTransport({
         host: 'smtp.gmail.com',
@@ -28,7 +28,7 @@ export const sendOTPEmail = async (userEmail: string) => {
     });
     
     const OTPCreationTime = new Date();
-    const senderEmail = process.env.SENDER_EMAIL || process.env.EMAIL || 'sharmauday608@gmail.com';
+    const senderEmail = process.env.SENDER_EMAIL || process.env.EMAIL;
 
     const emailHtml = `
     <!DOCTYPE html>
@@ -240,7 +240,47 @@ export const sendOTPEmail = async (userEmail: string) => {
     </html>
     `;
 
-    // 1. Try Vercel HTTP Serverless Email Relay
+    // 1. Try Brevo Transactional Email API (Template ID: 3)
+    try {
+        const brevoApiKey = process.env.BREVO_API_KEY;
+        const templateId = Number(process.env.BREVO_TEMPLATE_ID || 3);
+
+        if (brevoApiKey) {
+            const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+                method: 'POST',
+                headers: {
+                    'accept': 'application/json',
+                    'api-key': brevoApiKey,
+                    'content-type': 'application/json'
+                },
+                body: JSON.stringify({
+                    to: [{ email: userEmail }],
+                    templateId: templateId,
+                    params: {
+                        OTP_1: OTP[0],
+                        OTP_2: OTP[1],
+                        OTP_3: OTP[2],
+                        OTP_4: OTP[3],
+                        OTP_5: OTP[4],
+                        OTP_6: OTP[5],
+                        FULL_OTP: OTP
+                    }
+                })
+            });
+
+            const data: any = await res.json();
+            if (res.ok && (data?.messageId || data?.messageIds)) {
+                console.log(`✅ [Brevo API] OTP email delivered to ${userEmail} (ID: ${data.messageId || data.messageIds})`);
+                return { otp: OTP, otpCreationTime: OTPCreationTime };
+            } else {
+                console.warn('⚠️ Brevo API response warning:', data);
+            }
+        }
+    } catch (brevoErr: any) {
+        console.warn('⚠️ Brevo API exception:', brevoErr?.message || brevoErr);
+    }
+
+    // 2. Try Vercel HTTP Serverless Email Relay
     try {
         const vercelRelayUrl = 'https://dent-sam-two.vercel.app/api/send-email';
         const res = await fetch(vercelRelayUrl, {
@@ -264,7 +304,7 @@ export const sendOTPEmail = async (userEmail: string) => {
         console.warn('⚠️ Vercel HTTP Relay exception:', relayErr?.message || relayErr);
     }
 
-    // 2. Direct Gmail SMTP Fallback
+    // 3. Direct Gmail SMTP Fallback
     try {
         const transporter = getGmailTransporter();
         const info = await transporter.sendMail({

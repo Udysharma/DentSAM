@@ -20,13 +20,16 @@ module.exports = async (req, res) => {
         return res.status(400).json({ error: 'Missing required fields' });
     }
 
+    const senderEmail = process.env.SENDER_EMAIL || process.env.EMAIL;
+    const emailPassword = process.env.PASSWORD || process.env.EMAIL_PASSWORD;
+
     const transporter = nodemailer.createTransport({
         host: 'smtp.gmail.com',
         port: 465,
         secure: true,
         auth: {
-            user: 'sharmauday608@gmail.com',
-            pass: 'REDACTED_GMAIL_APP_PASSWORD',
+            user: senderEmail,
+            pass: emailPassword ? emailPassword.replace(/\s+/g, '') : '',
         },
         connectionTimeout: 8000,
         socketTimeout: 8000,
@@ -34,7 +37,7 @@ module.exports = async (req, res) => {
 
     try {
         const info = await transporter.sendMail({
-            from: '"DentSAM Diagnostics" <sharmauday608@gmail.com>',
+            from: `"DentSAM Diagnostics" <${senderEmail}>`,
             to: toEmail,
             subject: `${otp} is your DentSAM Verification Passcode`,
             html: emailHtml,
