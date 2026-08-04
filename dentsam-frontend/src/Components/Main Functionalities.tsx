@@ -212,6 +212,20 @@ function MainFunctionalities() {
       tag: 'Visual',
     },
     {
+      to: '/CostAnalyzer',
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="12" y1="1" x2="12" y2="23"/>
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+        </svg>
+      ),
+      title: 'Cost Analyzer',
+      description: 'Auto-calculate treatment costs, apply discounts, and print official patient estimates',
+      accentColor: '#10b981',
+      gradient: 'linear-gradient(135deg, rgba(16,185,129,0.15), rgba(59,130,246,0.08))',
+      tag: 'Finance',
+    },
+    {
       to: '/Profile',
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

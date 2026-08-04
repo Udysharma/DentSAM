@@ -24,6 +24,7 @@ import Chatbot from './Components/Chatbot';
 import MyPatients from './Components/MyPatients';
 import Profile from './Components/Profile';
 import CompareXrays from './Components/CompareXrays';
+import CostAnalyzer from './Components/CostAnalyzer';
 import ProtectedRoute from './Components/ProtectedRoute';
 import ErrorBoundary from './Components/ErrorBoundary';
 
@@ -127,6 +128,7 @@ function AnimatedRoutes({ email, handleVerification }: any) {
         <Route path="/MyPatients" element={<PageWrapper><ProtectedRoute><MyPatients /></ProtectedRoute></PageWrapper>} />
         <Route path="/Profile" element={<PageWrapper><ProtectedRoute><Profile /></ProtectedRoute></PageWrapper>} />
         <Route path="/CompareXrays" element={<PageWrapper><ProtectedRoute><CompareXrays /></ProtectedRoute></PageWrapper>} />
+        <Route path="/CostAnalyzer" element={<PageWrapper><ProtectedRoute><CostAnalyzer /></ProtectedRoute></PageWrapper>} />
         <Route path="/Feedback" element={<PageWrapper><ProtectedRoute><Feedback /></ProtectedRoute></PageWrapper>} />
 
         {/* Fallback */}
