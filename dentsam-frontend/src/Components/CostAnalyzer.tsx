@@ -152,7 +152,7 @@ export default function CostAnalyzer() {
         estCostMin: p.estCostMin,
         estCostMax: p.estCostMax,
       })),
-      doctorNotes: `Quotation Summary: Discount Applied: ${discountPct}% | Insurance Coverage: $${insuranceCoverage} | Net Total Payable: $${finalMinTotal.toFixed(0)} - $${finalMaxTotal.toFixed(0)}.`
+      doctorNotes: `Quotation Summary: Discount Applied: ${discountPct}% | Insurance Coverage: ₹${insuranceCoverage.toLocaleString('en-IN')} | Net Total Payable: ₹${finalMinTotal.toLocaleString('en-IN')} - ₹${finalMaxTotal.toLocaleString('en-IN')}.`
     });
 
     doc.save(`Treatment_Cost_Quotation_ClinicID_${selectedClinicId}.pdf`);
@@ -329,15 +329,15 @@ export default function CostAnalyzer() {
                           type="number"
                           value={proc.estCostMin}
                           onChange={(e) => setProcedures(prev => prev.map((p, i) => i === idx ? { ...p, estCostMin: Number(e.target.value) || 0 } : p))}
-                          placeholder="Min $"
-                          style={{ width: '90px', padding: '8px 12px', background: '#1e293b', border: '1px solid #38bdf8', borderRadius: '8px', color: '#fff', fontSize: '13px' }}
+                          placeholder="Min (₹)"
+                          style={{ width: '95px', padding: '8px 12px', background: '#1e293b', border: '1px solid #38bdf8', borderRadius: '8px', color: '#fff', fontSize: '13px' }}
                         />
                         <input
                           type="number"
                           value={proc.estCostMax}
                           onChange={(e) => setProcedures(prev => prev.map((p, i) => i === idx ? { ...p, estCostMax: Number(e.target.value) || 0 } : p))}
-                          placeholder="Max $"
-                          style={{ width: '90px', padding: '8px 12px', background: '#1e293b', border: '1px solid #38bdf8', borderRadius: '8px', color: '#fff', fontSize: '13px' }}
+                          placeholder="Max (₹)"
+                          style={{ width: '95px', padding: '8px 12px', background: '#1e293b', border: '1px solid #38bdf8', borderRadius: '8px', color: '#fff', fontSize: '13px' }}
                         />
                       </div>
                       <input
@@ -368,7 +368,7 @@ export default function CostAnalyzer() {
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                           <span style={{ fontSize: '13px', fontWeight: 700, color: '#38bdf8', fontFamily: 'monospace' }}>
-                            ${proc.estCostMin} - ${proc.estCostMax}
+                            ₹{proc.estCostMin.toLocaleString('en-IN')} - ₹{proc.estCostMax.toLocaleString('en-IN')}
                           </span>
                           <button
                             onClick={() => setEditingIndex(idx)}
@@ -428,14 +428,14 @@ export default function CostAnalyzer() {
 
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>
-                    INSURANCE COVERAGE ($)
+                    INSURANCE COVERAGE (₹)
                   </label>
                   <input
                     type="number"
                     min="0"
                     value={insuranceCoverage}
                     onChange={(e) => setInsuranceCoverage(Number(e.target.value) || 0)}
-                    placeholder="$0"
+                    placeholder="₹0"
                     style={{ width: '100%', padding: '10px 12px', background: '#090d16', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '8px', color: '#fff', fontSize: '14px' }}
                   />
                 </div>
@@ -453,24 +453,24 @@ export default function CostAnalyzer() {
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#94a3b8' }}>
                   <span>Subtotal Range:</span>
-                  <span style={{ color: '#f8fafc', fontWeight: 600 }}>${rawMinTotal} - ${rawMaxTotal}</span>
+                  <span style={{ color: '#f8fafc', fontWeight: 600 }}>₹{rawMinTotal.toLocaleString('en-IN')} - ₹{rawMaxTotal.toLocaleString('en-IN')}</span>
                 </div>
                 {discountPct > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#34d399' }}>
                     <span>Discount ({discountPct}%):</span>
-                    <span>-${discountAmountMin.toFixed(0)} - -${discountAmountMax.toFixed(0)}</span>
+                    <span>-₹{discountAmountMin.toLocaleString('en-IN')} - -₹{discountAmountMax.toLocaleString('en-IN')}</span>
                   </div>
                 )}
                 {insuranceCoverage > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#38bdf8' }}>
                     <span>Insurance Coverage:</span>
-                    <span>-${insuranceCoverage}</span>
+                    <span>-₹{insuranceCoverage.toLocaleString('en-IN')}</span>
                   </div>
                 )}
                 <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: 800 }}>
                   <span style={{ color: '#f8fafc' }}>NET TOTAL PAYABLE:</span>
                   <span style={{ color: '#38bdf8', fontFamily: 'monospace' }}>
-                    ${finalMinTotal.toFixed(0)} - ${finalMaxTotal.toFixed(0)}
+                    ₹{finalMinTotal.toLocaleString('en-IN')} - ₹{finalMaxTotal.toLocaleString('en-IN')}
                   </span>
                 </div>
               </div>
