@@ -120,13 +120,18 @@ app.use('/api/dentists', dentistRouter);
 app.use('/api/chat', chatLimiter, chatRouter);
 
 // ================= HEALTH CHECK =================
-app.get('/', (_req: Request, res: Response) => {
+const healthHandler = (_req: Request, res: Response) => {
     res.json({
         status: 'OK',
         message: 'Dentsam Backend API is running',
+        timestamp: new Date().toISOString(),
         version: '1.0.0'
     });
-});
+};
+
+app.get('/', healthHandler);
+app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
 
 // ================= 404 HANDLER =================
 app.use((_req: Request, res: Response) => {
@@ -148,6 +153,27 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
         message,
     });
 });
+
+// ================= RENDER KEEP-ALIVE WORKER =================
+// Render Free Tier puts web services to sleep after 15 minutes of inactivity.
+// This self-pinging timer fires every 14 minutes to keep the instance warm 24/7.
+function startKeepAliveWorker() {
+    const targetUrl = process.env.RENDER_EXTERNAL_URL || process.env.BACKEND_URL || 'https://dentsam-backend.onrender.com';
+    const intervalMs = 14 * 60 * 1000; // 14 minutes
+
+    console.log(`📡 Keep-alive worker initialized for: ${targetUrl}/health (Interval: 14m)`);
+
+    setInterval(async () => {
+        try {
+            const res = await fetch(`${targetUrl}/health`);
+            if (res.ok) {
+                console.log(`⏰ [Keep-Alive Ping OK] ${new Date().toLocaleTimeString()} - Status: ${res.status}`);
+            }
+        } catch (err: any) {
+            console.warn(`⚠️ [Keep-Alive Ping Failed] ${err?.message}`);
+        }
+    }, intervalMs);
+}
 
 // ================= SERVER START =================
 async function startServer() {
@@ -173,6 +199,7 @@ async function startServer() {
 
     app.listen(PORT, () => {
         console.log(`Server running on http://localhost:${PORT}`);
+        startKeepAliveWorker();
     });
 }
 
