@@ -3,6 +3,7 @@ import { asyncHandler } from '../utils/asyncHandler'; // unified — was split a
 import _ from 'lodash';
 import axios from 'axios';
 import FormData from 'form-data';
+import * as bcrypt from 'bcryptjs';
 
 import Dentist, { IDentist } from '../models/dentist';
 import Patient, { IPatient } from '../models/patient';
@@ -415,4 +416,83 @@ export const deleteXray = asyncHandler(async (req: Request, res: Response) => {
     await XRay.findByIdAndDelete(xrayId);
 
     res.json({ message: 'X-ray deleted successfully.' });
+});
+
+// ================= GET DENTIST PROFILE =================
+export const getDentistProfile = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+
+    const dentist: IDentist | null = await Dentist.findById(dentistId).select(
+        '-password -OTP -OTPCreationTime -otpAttempts -otpLockoutUntil -refreshToken -refreshTokenExpiry'
+    );
+
+    if (!dentist) {
+        res.status(404).json({ error: 'Dentist profile not found!' });
+        return;
+    }
+
+    res.json(dentist);
+});
+
+// ================= UPDATE DENTIST PROFILE =================
+export const updateDentistProfile = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+    const {
+        firstName,
+        lastName,
+        yearsOfExperience,
+        medicalId,
+        clinicAddress,
+        clinicPhone,
+        currentPassword,
+        newPassword
+    } = req.body;
+
+    const dentist: IDentist | null = await Dentist.findById(dentistId);
+    if (!dentist) {
+        res.status(404).json({ error: 'Dentist profile not found!' });
+        return;
+    }
+
+    if (firstName !== undefined) dentist.firstName = String(firstName).trim();
+    if (lastName !== undefined) dentist.lastName = String(lastName).trim();
+    if (yearsOfExperience !== undefined) dentist.yearsOfExperience = Number(yearsOfExperience) || 0;
+    if (medicalId !== undefined) dentist.medicalId = String(medicalId).trim();
+    if (clinicAddress !== undefined) dentist.clinicAddress = String(clinicAddress).trim();
+    if (clinicPhone !== undefined) dentist.clinicPhone = String(clinicPhone).trim();
+
+    // Update userName if names changed
+    if (dentist.firstName || dentist.lastName) {
+        dentist.userName = generateUserName(dentist.firstName || '', dentist.lastName || '');
+    }
+
+    // Optional password change
+    if (newPassword) {
+        if (!currentPassword) {
+            res.status(400).json({ error: 'Current password is required to set a new password.' });
+            return;
+        }
+        const isMatch = await bcrypt.compare(currentPassword, dentist.password);
+        if (!isMatch) {
+            res.status(400).json({ error: 'Incorrect current password.' });
+            return;
+        }
+        if (String(newPassword).length < 6) {
+            res.status(400).json({ error: 'New password must be at least 6 characters.' });
+            return;
+        }
+        dentist.password = await bcrypt.hash(newPassword, 10);
+    }
+
+    await dentist.save();
+
+    const sanitized = dentist.toObject();
+    delete (sanitized as any).password;
+    delete (sanitized as any).OTP;
+    delete (sanitized as any).refreshToken;
+
+    res.json({
+        message: 'Profile updated successfully!',
+        dentist: sanitized
+    });
 });
