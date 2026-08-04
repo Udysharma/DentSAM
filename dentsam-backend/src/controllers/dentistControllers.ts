@@ -41,7 +41,7 @@ export const addPatient = asyncHandler(async (req: Request, res: Response) => {
 
     const patientExists = _.find(
         dentist.patients,
-        (dentistPatient) => dentistPatient.patientClinicId === patient.clinicId,
+        (dentistPatient: any) => dentistPatient.patientClinicId === patient.clinicId,
     );
     if (patientExists) {
         res.status(400).json({ error: 'Patient clinic id already exists!' });
@@ -97,7 +97,7 @@ export const getPatient = asyncHandler(async (req: Request, res: Response) => {
 
     const patientRef = _.find(
         dentist.patients,
-        (patient) => patient.patientClinicId === Number(patientClinicId)
+        (patient: any) => patient.patientClinicId === Number(patientClinicId)
     );
     if (!patientRef) {
         res.status(400).json({ error: 'Wrong patient clinic id!' });
@@ -132,7 +132,7 @@ export const editPatient = asyncHandler(async (req: Request, res: Response) => {
 
     const patientIndex = _.findIndex(
         dentist.patients,
-        (patient) => patient.patientClinicId === Number(patientClinicId),
+        (patient: any) => patient.patientClinicId === Number(patientClinicId),
     );
 
     if (patientIndex === -1) {
@@ -155,7 +155,7 @@ export const editPatient = asyncHandler(async (req: Request, res: Response) => {
     if (safeUpdates.clinicId && safeUpdates.clinicId !== Number(patientClinicId)) {
         const patientExists = _.find(
             dentist.patients,
-            (p) => p.patientClinicId === safeUpdates.clinicId
+            (p: any) => p.patientClinicId === safeUpdates.clinicId
         );
         if (patientExists) {
             res.status(400).json({ error: 'Another patient with this clinic id already exists!' });
@@ -210,7 +210,7 @@ export const addPatientXray = asyncHandler(async (req: Request, res: Response) =
 
     const patientRef = _.find(
         dentist.patients,
-        (p) => p.patientClinicId === Number(patientClinicId)
+        (p: any) => p.patientClinicId === Number(patientClinicId)
     );
     if (!patientRef) {
         res.status(404).json({ error: 'Patient not found!' });
@@ -296,7 +296,7 @@ export const getPatientXrays = asyncHandler(async (req: Request, res: Response) 
 
     const patientRef = _.find(
         dentist.patients,
-        (p) => p.patientClinicId === Number(patientClinicId)
+        (p: any) => p.patientClinicId === Number(patientClinicId)
     );
     if (!patientRef) {
         res.status(404).json({ error: 'Patient not found!' });
@@ -344,7 +344,7 @@ export const getPatients = asyncHandler(async (req: Request, res: Response) => {
 
     // DB-level ownership: filter by dentistId rather than relying solely
     // on the dentist.patients reference array.
-    const patientIds = dentist.patients.map(p => p.patientId);
+    const patientIds = dentist.patients.map((p: any) => p.patientId);
     const patients = await Patient.find({
         _id: { $in: patientIds },
         dentistId, // ensures only this dentist's patients are returned
@@ -366,7 +366,7 @@ export const deletePatient = asyncHandler(async (req: Request, res: Response) =>
 
     const patientIndex = _.findIndex(
         dentist.patients,
-        (p) => p.patientClinicId === Number(patientClinicId)
+        (p: any) => p.patientClinicId === Number(patientClinicId)
     );
     if (patientIndex === -1) {
         res.status(404).json({ error: 'Patient not found!' });
