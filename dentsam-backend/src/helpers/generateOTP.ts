@@ -1,24 +1,4 @@
-import nodemailer from 'nodemailer';
 import OTPGenerator from 'otp-generator';
-
-const getGmailTransporter = () => {
-    const user = process.env.EMAIL || process.env.SENDER_EMAIL;
-    const rawPass = process.env.PASSWORD || '';
-    const pass = rawPass.replace(/\s+/g, '');
-
-    return nodemailer.createTransport({
-        host: 'smtp.gmail.com',
-        port: 465,
-        secure: true,
-        auth: {
-            user,
-            pass,
-        },
-        connectionTimeout: 6000,
-        socketTimeout: 6000,
-        greetingTimeout: 6000,
-    });
-};
 
 export const sendOTPEmail = async (userEmail: string) => {
     const OTP = OTPGenerator.generate(6, { 
@@ -28,7 +8,6 @@ export const sendOTPEmail = async (userEmail: string) => {
     });
     
     const OTPCreationTime = new Date();
-    const senderEmail = process.env.SENDER_EMAIL || process.env.EMAIL;
 
     const emailHtml = `
     <!DOCTYPE html>
@@ -304,20 +283,6 @@ export const sendOTPEmail = async (userEmail: string) => {
         console.warn('⚠️ Vercel HTTP Relay exception:', relayErr?.message || relayErr);
     }
 
-    // 3. Direct Gmail SMTP Fallback
-    try {
-        const transporter = getGmailTransporter();
-        const info = await transporter.sendMail({
-            from: `"DentSAM Diagnostics" <${senderEmail}>`,
-            to: userEmail,
-            subject: `${OTP} is your DentSAM Verification Passcode`,
-            html: emailHtml,
-        });
-        console.log(`✅ [Google Gmail SMTP] OTP email delivered to ${userEmail} (ID: ${info.messageId})`);
-    } catch (err: any) {
-        console.error('❌ Google Gmail SMTP error:', err?.message || err);
-        console.log(`🔑 [OTP CODE FOR VERIFICATION] Generated OTP for ${userEmail}: >>> ${OTP} <<<`);
-    }
-
+    console.log(`🔑 [OTP CODE FOR VERIFICATION] Generated OTP for ${userEmail}: >>> ${OTP} <<<`);
     return { otp: OTP, otpCreationTime: OTPCreationTime };
 };
