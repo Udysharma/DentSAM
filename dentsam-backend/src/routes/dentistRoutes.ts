@@ -13,9 +13,15 @@ import {
     getPatientXrays,
     addDetectionComment,
     deleteXray,
+    getDentistProfile,
+    updateDentistProfile,
 } from '../controllers/dentistControllers';
 
 const router = express.Router();
+
+// Doctor Profile
+router.get('/profile', validateToken, getDentistProfile);
+router.patch('/profile', validateToken, updateDentistProfile);
 
 // ── Multer configuration ──────────────────────────────────────────────────────
 // • memoryStorage: buffers in memory so we can stream to Cloudinary

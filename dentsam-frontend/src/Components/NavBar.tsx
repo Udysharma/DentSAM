@@ -92,7 +92,14 @@ export default function NavBar() {
         },
         '/MainFunctions': {
             links: [
+                { text: 'Profile', target: '/Profile' },
                 { text: 'About Us', target: '/AboutUs' },
+                { text: 'Logout', target: '/', isLogout: true, isPrimary: true }
+            ]
+        },
+        '/Profile': {
+            links: [
+                { text: 'Dashboard', target: '/MainFunctions' },
                 { text: 'Logout', target: '/', isLogout: true, isPrimary: true }
             ]
         },

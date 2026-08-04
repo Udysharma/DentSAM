@@ -196,6 +196,20 @@ function MainFunctionalities() {
       tag: 'All',
     },
     {
+      to: '/Profile',
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+      ),
+      title: 'Doctor Profile',
+      description: 'View and update your personal info, clinic address, and account security',
+      accentColor: '#38bdf8',
+      gradient: 'linear-gradient(135deg, rgba(56,189,248,0.15), rgba(2,132,199,0.08))',
+      tag: 'Account',
+    },
+    {
       to: '/Feedback',
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
