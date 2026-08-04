@@ -23,6 +23,12 @@ export interface PdfReportOptions {
     suggestion?: string;
   }>;
   doctorNotes?: string;
+  treatmentPlan?: Array<{
+    procedureName: string;
+    condition: string;
+    estCostMin: number;
+    estCostMax: number;
+  }>;
   customFields?: Array<{ label: string; value: string }>;
   fileName?: string;
 }
@@ -170,7 +176,41 @@ export function generateDentSamPdfReport(options: PdfReportOptions): jsPDF {
     currentY = (doc as any).lastAutoTable?.finalY || (currentY + 40);
   }
 
-  // 5. Doctor Notes (If present)
+  // 5. Treatment Plan Section (If present)
+  if (options.treatmentPlan && options.treatmentPlan.length > 0) {
+    currentY += 10;
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Recommended AI Treatment Plan & Estimated Costs', 10, currentY);
+
+    const planRows = options.treatmentPlan.map((tp, i) => [
+      i + 1,
+      tp.condition,
+      tp.procedureName,
+      `$${tp.estCostMin} - $${tp.estCostMax}`
+    ]);
+
+    const totalMin = options.treatmentPlan.reduce((acc, item) => acc + item.estCostMin, 0);
+    const totalMax = options.treatmentPlan.reduce((acc, item) => acc + item.estCostMax, 0);
+
+    planRows.push(['', 'TOTAL ESTIMATED COST', '', `$${totalMin} - $${totalMax}`]);
+
+    autoTable(doc, {
+      startY: currentY + 4,
+      head: [['#', 'Condition Target', 'Recommended Procedure', 'Est. Cost Range']],
+      body: planRows,
+      theme: 'grid',
+      headStyles: { fillColor: [6, 182, 212], textColor: 255, fontStyle: 'bold' },
+      styles: { fontSize: 9, cellPadding: 5, textColor: [15, 23, 42] },
+      alternateRowStyles: { fillColor: [240, 253, 250] },
+      margin: { left: 10, right: 10 },
+    });
+
+    currentY = (doc as any).lastAutoTable?.finalY || (currentY + 40);
+  }
+
+  // 6. Doctor Notes (If present)
   if (doctorNotes) {
     currentY += 10;
     doc.setDrawColor(226, 232, 240);

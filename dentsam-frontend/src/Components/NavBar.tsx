@@ -99,6 +99,13 @@ export default function NavBar() {
         },
         '/Profile': {
             links: [
+                { text: 'Compare X-Rays', target: '/CompareXrays' },
+                { text: 'Dashboard', target: '/MainFunctions' },
+                { text: 'Logout', target: '/', isLogout: true, isPrimary: true }
+            ]
+        },
+        '/CompareXrays': {
+            links: [
                 { text: 'Dashboard', target: '/MainFunctions' },
                 { text: 'Logout', target: '/', isLogout: true, isPrimary: true }
             ]
