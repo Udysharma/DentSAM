@@ -350,7 +350,7 @@ export default function CompareXrays() {
                   boxShadow: '0 25px 50px -12px rgba(0,0,0,0.6)',
                   cursor: 'ew-resize',
                   userSelect: 'none',
-                  background: '#090d16'
+                  background: 'var(--app-surface-2)'
                 }}
               >
                 {/* Background Image: Scan B (After) */}
@@ -472,7 +472,7 @@ export default function CompareXrays() {
                 <img
                   src={xrayA?.imageUrl}
                   alt="Scan A"
-                  style={{ width: '100%', height: '340px', objectFit: 'contain', borderRadius: '12px', background: '#090d16' }}
+                  style={{ width: '100%', height: '340px', objectFit: 'contain', borderRadius: '12px', background: 'var(--app-surface-2)' }}
                 />
               </div>
 
@@ -489,7 +489,7 @@ export default function CompareXrays() {
                 <img
                   src={xrayB?.imageUrl}
                   alt="Scan B"
-                  style={{ width: '100%', height: '340px', objectFit: 'contain', borderRadius: '12px', background: '#090d16' }}
+                  style={{ width: '100%', height: '340px', objectFit: 'contain', borderRadius: '12px', background: 'var(--app-surface-2)' }}
                 />
               </div>
             </div>
