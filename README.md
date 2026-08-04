@@ -20,43 +20,13 @@
 
 ---
 
-## 📸 Screenshots
-
-### Dashboard / Home
-![Dashboard Screenshot](./screenshots/dashboard.png)
-
----
-
-### X-Ray Upload & AI Analysis
-![X-Ray Analysis](./screenshots/xray-analysis.png)
-
----
-
-### AI Detection with Bounding Boxes
-![AI Detection](./screenshots/ai-detection.png)
-
----
-
-### Fullscreen Viewer
-![Fullscreen Viewer](./screenshots/fullscreen-viewer.png)
-
----
-
-### Patient Management
-![Patient Management](./screenshots/patient-management.png)
-
----
-
-### Generated PDF Report
-![PDF Report](./screenshots/pdf-report.png)
-
----
-
 ## 📌 Overview
 
 **DentSAM** is a full-stack healthcare web application that empowers dental professionals to analyze panoramic dental X-rays and OPG (Orthopantomogram) radiographs using artificial intelligence.
 
 In seconds, the system detects conditions like dental caries, infections, impacted teeth, and more — overlaying precise AI bounding boxes on the image, generating a professional PDF diagnostic report, and automatically saving everything to the cloud under the patient's record.
+
+> 📸 **Visual Guide:** See [SCREENSHOTS.md](./SCREENSHOTS.md) for UI previews and feature walkthroughs.
 
 > ⚕️ **Disclaimer:** DentSAM is an educational and research tool. It is not a substitute for professional dental diagnosis.
 
