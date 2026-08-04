@@ -117,11 +117,11 @@ export default function Profile() {
     <div style={{ maxWidth: '800px', margin: '40px auto', padding: '0 20px 60px' }}>
       {/* Header Banner */}
       <div style={{
-        background: 'linear-gradient(135deg, rgba(2, 132, 199, 0.25) 0%, rgba(15, 23, 42, 0.8) 100%)',
-        border: '1px solid rgba(56, 189, 248, 0.3)',
+        background: 'var(--app-gradient-hero, linear-gradient(135deg, rgba(2, 132, 199, 0.15) 0%, var(--app-surface-2) 100%))',
+        border: '1px solid var(--app-border)',
         borderRadius: '24px',
         padding: '32px 28px',
-        boxShadow: '0 20px 40px rgba(0, 0, 0, 0.4), 0 0 25px rgba(56, 189, 248, 0.15)',
+        boxShadow: 'var(--app-shadow-lg, 0 10px 30px rgba(0, 0, 0, 0.1))',
         marginBottom: '32px',
         display: 'flex',
         alignItems: 'center',
@@ -134,21 +134,21 @@ export default function Profile() {
             width: '68px',
             height: '68px',
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-            border: '2px solid #38bdf8',
+            background: 'var(--app-gradient-brand, linear-gradient(135deg, #0284c7 0%, #0369a1 100%))',
+            border: '2px solid var(--app-accent)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             fontSize: '30px',
-            boxShadow: '0 0 20px rgba(56, 189, 248, 0.4)'
+            boxShadow: '0 0 20px rgba(56, 189, 248, 0.25)'
           }}>
             🩺
           </div>
           <div>
-            <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.5px' }}>
+            <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 800, color: 'var(--app-text)', letterSpacing: '-0.5px' }}>
               Dr. {firstName || lastName ? `${firstName} ${lastName}`.trim() : userName}
             </h1>
-            <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#94a3b8' }}>
+            <p style={{ margin: '4px 0 0', fontSize: '14px', color: 'var(--app-muted)' }}>
               {email} • Registered Dentist
             </p>
           </div>
@@ -156,9 +156,9 @@ export default function Profile() {
         <button
           onClick={() => navigate('/MainFunctions')}
           style={{
-            background: 'rgba(30, 41, 59, 0.8)',
-            border: '1px solid rgba(148, 163, 184, 0.3)',
-            color: '#cbd5e1',
+            background: 'var(--app-surface-2)',
+            border: '1px solid var(--app-border)',
+            color: 'var(--app-text-secondary)',
             padding: '10px 18px',
             borderRadius: '12px',
             cursor: 'pointer',
@@ -173,21 +173,20 @@ export default function Profile() {
 
       {/* Main Profile Form Card */}
       <form onSubmit={handleSave} style={{
-        background: 'rgba(15, 23, 42, 0.75)',
-        backdropFilter: 'blur(16px)',
-        border: '1px solid rgba(56, 189, 248, 0.25)',
+        background: 'var(--app-surface)',
+        border: '1px solid var(--app-border)',
         borderRadius: '24px',
         padding: '32px',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.6)'
+        boxShadow: 'var(--app-shadow-lg, 0 10px 30px rgba(0, 0, 0, 0.08))'
       }}>
         {/* Section 1: Personal Details */}
         <div style={{ marginBottom: '32px' }}>
-          <h3 style={{ margin: '0 0 16px', fontSize: '18px', fontWeight: 700, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ margin: '0 0 16px', fontSize: '18px', fontWeight: 700, color: 'var(--app-accent)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             👤 Personal Details
           </h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>FIRST NAME</label>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>FIRST NAME</label>
               <input
                 type="text"
                 value={firstName}
@@ -196,17 +195,17 @@ export default function Profile() {
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: '#090d16',
-                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  background: 'var(--app-input-bg)',
+                  border: '1px solid var(--app-border)',
                   borderRadius: '10px',
-                  color: '#f8fafc',
+                  color: 'var(--app-text)',
                   fontSize: '14px',
                   outline: 'none'
                 }}
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>LAST NAME</label>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>LAST NAME</label>
               <input
                 type="text"
                 value={lastName}
@@ -215,17 +214,17 @@ export default function Profile() {
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: '#090d16',
-                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  background: 'var(--app-input-bg)',
+                  border: '1px solid var(--app-border)',
                   borderRadius: '10px',
-                  color: '#f8fafc',
+                  color: 'var(--app-text)',
                   fontSize: '14px',
                   outline: 'none'
                 }}
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>EMAIL ADDRESS (READ-ONLY)</label>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>EMAIL ADDRESS (READ-ONLY)</label>
               <input
                 type="email"
                 value={email}
@@ -233,10 +232,10 @@ export default function Profile() {
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: 'rgba(15, 23, 42, 0.9)',
-                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  background: 'var(--app-surface-2)',
+                  border: '1px solid var(--app-border)',
                   borderRadius: '10px',
-                  color: '#64748b',
+                  color: 'var(--app-muted)',
                   fontSize: '14px',
                   cursor: 'not-allowed'
                 }}
@@ -247,12 +246,12 @@ export default function Profile() {
 
         {/* Section 2: Clinical Practice Info */}
         <div style={{ marginBottom: '32px' }}>
-          <h3 style={{ margin: '0 0 16px', fontSize: '18px', fontWeight: 700, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ margin: '0 0 16px', fontSize: '18px', fontWeight: 700, color: 'var(--app-accent)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             🏥 Clinical & Practice Info
           </h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>MEDICAL LICENSE / DENTAL ID</label>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>MEDICAL LICENSE / DENTAL ID</label>
               <input
                 type="text"
                 value={medicalId}
@@ -261,17 +260,17 @@ export default function Profile() {
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: '#090d16',
-                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  background: 'var(--app-input-bg)',
+                  border: '1px solid var(--app-border)',
                   borderRadius: '10px',
-                  color: '#f8fafc',
+                  color: 'var(--app-text)',
                   fontSize: '14px',
                   outline: 'none'
                 }}
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>YEARS OF EXPERIENCE</label>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>YEARS OF EXPERIENCE</label>
               <input
                 type="number"
                 min="0"
@@ -282,17 +281,17 @@ export default function Profile() {
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: '#090d16',
-                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  background: 'var(--app-input-bg)',
+                  border: '1px solid var(--app-border)',
                   borderRadius: '10px',
-                  color: '#f8fafc',
+                  color: 'var(--app-text)',
                   fontSize: '14px',
                   outline: 'none'
                 }}
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>CLINIC PHONE</label>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>CLINIC PHONE</label>
               <input
                 type="text"
                 value={clinicPhone}
@@ -301,17 +300,17 @@ export default function Profile() {
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: '#090d16',
-                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  background: 'var(--app-input-bg)',
+                  border: '1px solid var(--app-border)',
                   borderRadius: '10px',
-                  color: '#f8fafc',
+                  color: 'var(--app-text)',
                   fontSize: '14px',
                   outline: 'none'
                 }}
               />
             </div>
             <div style={{ gridColumn: '1 / -1' }}>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>CLINIC ADDRESS</label>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>CLINIC ADDRESS</label>
               <input
                 type="text"
                 value={clinicAddress}
@@ -320,10 +319,10 @@ export default function Profile() {
                 style={{
                   width: '100%',
                   padding: '12px 14px',
-                  background: '#090d16',
-                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  background: 'var(--app-input-bg)',
+                  border: '1px solid var(--app-border)',
                   borderRadius: '10px',
-                  color: '#f8fafc',
+                  color: 'var(--app-text)',
                   fontSize: '14px',
                   outline: 'none'
                 }}
@@ -333,14 +332,14 @@ export default function Profile() {
         </div>
 
         {/* Section 3: Password Update (Optional) */}
-        <div style={{ marginBottom: '32px', borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '24px' }}>
+        <div style={{ marginBottom: '32px', borderTop: '1px solid var(--app-border)', paddingTop: '24px' }}>
           <button
             type="button"
             onClick={() => setShowPasswordChange(!showPasswordChange)}
             style={{
               background: 'none',
               border: 'none',
-              color: '#38bdf8',
+              color: 'var(--app-accent)',
               fontSize: '14px',
               fontWeight: 700,
               cursor: 'pointer',
@@ -356,7 +355,7 @@ export default function Profile() {
           {showPasswordChange && (
             <div style={{ marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>CURRENT PASSWORD</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>CURRENT PASSWORD</label>
                 <input
                   type="password"
                   value={currentPassword}
@@ -365,17 +364,17 @@ export default function Profile() {
                   style={{
                     width: '100%',
                     padding: '12px 14px',
-                    background: '#090d16',
-                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: 'var(--app-input-bg)',
+                    border: '1px solid var(--app-border)',
                     borderRadius: '10px',
-                    color: '#f8fafc',
+                    color: 'var(--app-text)',
                     fontSize: '14px',
                     outline: 'none'
                   }}
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>NEW PASSWORD</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>NEW PASSWORD</label>
                 <input
                   type="password"
                   value={newPassword}
@@ -384,17 +383,17 @@ export default function Profile() {
                   style={{
                     width: '100%',
                     padding: '12px 14px',
-                    background: '#090d16',
-                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: 'var(--app-input-bg)',
+                    border: '1px solid var(--app-border)',
                     borderRadius: '10px',
-                    color: '#f8fafc',
+                    color: 'var(--app-text)',
                     fontSize: '14px',
                     outline: 'none'
                   }}
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>CONFIRM NEW PASSWORD</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--app-muted)', marginBottom: '6px' }}>CONFIRM NEW PASSWORD</label>
                 <input
                   type="password"
                   value={confirmPassword}
@@ -403,10 +402,10 @@ export default function Profile() {
                   style={{
                     width: '100%',
                     padding: '12px 14px',
-                    background: '#090d16',
-                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: 'var(--app-input-bg)',
+                    border: '1px solid var(--app-border)',
                     borderRadius: '10px',
-                    color: '#f8fafc',
+                    color: 'var(--app-text)',
                     fontSize: '14px',
                     outline: 'none'
                   }}
@@ -422,15 +421,15 @@ export default function Profile() {
             type="submit"
             disabled={saving}
             style={{
-              background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-              border: '1px solid #38bdf8',
+              background: 'var(--app-accent)',
+              border: 'none',
               color: '#ffffff',
               padding: '12px 28px',
               borderRadius: '12px',
               fontWeight: 700,
               fontSize: '14px',
               cursor: saving ? 'not-allowed' : 'pointer',
-              boxShadow: '0 0 20px rgba(56, 189, 248, 0.4)',
+              boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)',
               transition: 'all 0.2s ease',
               opacity: saving ? 0.7 : 1
             }}
