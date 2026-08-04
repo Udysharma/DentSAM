@@ -67,6 +67,7 @@ function ImageUpload() {
   const [fetchingPatient, setFetchingPatient] = useState(false);
   const [patientStatus, setPatientStatus] = useState<"idle" | "found" | "not-found">("idle");
   const [treatmentPlan, setTreatmentPlan] = useState<TreatmentProcedure[]>([]);
+  const [editingTpIndex, setEditingTpIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (boxes.length > 0) {
@@ -75,6 +76,20 @@ function ImageUpload() {
       setTreatmentPlan([]);
     }
   }, [boxes]);
+
+  const handleAddCustomProcedure = () => {
+    const newProc: TreatmentProcedure = {
+      id: `custom_${Date.now()}`,
+      condition: 'Custom Condition',
+      procedureName: 'Custom Dental Procedure',
+      description: 'Custom clinical process to cure.',
+      estCostMin: 150,
+      estCostMax: 300,
+      selected: true,
+    };
+    setTreatmentPlan(prev => [...prev, newProc]);
+    setEditingTpIndex(treatmentPlan.length);
+  };
 
   // ── Toast ──────────────────────────────────────────────────────────────
   const [toast, setToast] = useState<{ msg: string; type: "info" | "success" | "error" } | null>(null);
@@ -864,9 +879,22 @@ function ImageUpload() {
                 <div className="detect-panel" style={{ border: '1px solid rgba(6, 182, 212, 0.3)', background: 'rgba(6, 182, 212, 0.03)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                     <span className="xr-section-title" style={{ margin: 0 }}>📑 AI Treatment Plan & Cost</span>
-                    <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--app-accent)', background: 'var(--app-accent-glow)', padding: '2px 8px', borderRadius: 4 }}>
-                      ESTIMATOR
-                    </span>
+                    <button
+                      type="button"
+                      onClick={handleAddCustomProcedure}
+                      style={{
+                        background: 'var(--app-accent-glow)',
+                        border: '1px solid var(--app-accent)',
+                        color: 'var(--app-accent)',
+                        fontSize: '0.65rem',
+                        fontWeight: 700,
+                        padding: '3px 8px',
+                        borderRadius: 4,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      ➕ Add Procedure
+                    </button>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -882,24 +910,142 @@ function ImageUpload() {
                           transition: 'all 0.2s'
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.8rem', fontWeight: 700, color: 'var(--app-text)' }}>
+                        {editingTpIndex === idx ? (
+                          /* Inline Editable Procedure Form */
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <div style={{ display: 'flex', gap: 8 }}>
+                              <input
+                                type="text"
+                                className="xr-input"
+                                value={tp.procedureName}
+                                placeholder="Procedure Name / Process to Cure"
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setTreatmentPlan(prev => prev.map((item, i) => i === idx ? { ...item, procedureName: val } : item));
+                                }}
+                              />
+                            </div>
+                            <div style={{ display: 'flex', gap: 8 }}>
+                              <input
+                                type="text"
+                                className="xr-input"
+                                value={tp.condition}
+                                placeholder="Target Disease / Condition"
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setTreatmentPlan(prev => prev.map((item, i) => i === idx ? { ...item, condition: val } : item));
+                                }}
+                              />
+                              <input
+                                type="number"
+                                className="xr-input"
+                                value={tp.estCostMin}
+                                placeholder="Min Cost ($)"
+                                style={{ width: '100px' }}
+                                onChange={(e) => {
+                                  const val = Number(e.target.value) || 0;
+                                  setTreatmentPlan(prev => prev.map((item, i) => i === idx ? { ...item, estCostMin: val } : item));
+                                }}
+                              />
+                              <input
+                                type="number"
+                                className="xr-input"
+                                value={tp.estCostMax}
+                                placeholder="Max Cost ($)"
+                                style={{ width: '100px' }}
+                                onChange={(e) => {
+                                  const val = Number(e.target.value) || 0;
+                                  setTreatmentPlan(prev => prev.map((item, i) => i === idx ? { ...item, estCostMax: val } : item));
+                                }}
+                              />
+                            </div>
                             <input
-                              type="checkbox"
-                              checked={tp.selected}
-                              onChange={() => {
-                                setTreatmentPlan(prev => prev.map((item, i) => i === idx ? { ...item, selected: !item.selected } : item));
+                              type="text"
+                              className="xr-input"
+                              value={tp.description}
+                              placeholder="Clinical process to cure / treatment details"
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setTreatmentPlan(prev => prev.map((item, i) => i === idx ? { ...item, description: val } : item));
                               }}
                             />
-                            {tp.procedureName}
-                          </label>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--app-accent)', fontFamily: 'monospace' }}>
-                            ${tp.estCostMin} - ${tp.estCostMax}
-                          </span>
-                        </div>
-                        <p style={{ margin: '2px 0 0 24px', fontSize: '0.7rem', color: 'var(--app-muted)' }}>
-                          Target: <strong style={{ color: 'var(--app-text-secondary)' }}>{tp.condition}</strong> • {tp.description}
-                        </p>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 4 }}>
+                              <button
+                                type="button"
+                                onClick={() => setEditingTpIndex(null)}
+                                style={{
+                                  background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+                                  border: 'none',
+                                  color: '#fff',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  padding: '4px 12px',
+                                  borderRadius: 6,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                ✓ Save Procedure
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          /* Standard Procedure Row View */
+                          <>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.8rem', fontWeight: 700, color: 'var(--app-text)' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={tp.selected}
+                                  onChange={() => {
+                                    setTreatmentPlan(prev => prev.map((item, i) => i === idx ? { ...item, selected: !item.selected } : item));
+                                  }}
+                                />
+                                {tp.procedureName}
+                              </label>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--app-accent)', fontFamily: 'monospace' }}>
+                                  ${tp.estCostMin} - ${tp.estCostMax}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingTpIndex(idx)}
+                                  title="Edit Procedure & Cost"
+                                  style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: '#38bdf8',
+                                    fontSize: '0.75rem',
+                                    cursor: 'pointer',
+                                    padding: '0 2px'
+                                  }}
+                                >
+                                  ✏️
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTreatmentPlan(prev => prev.filter((_, i) => i !== idx));
+                                    if (editingTpIndex === idx) setEditingTpIndex(null);
+                                  }}
+                                  title="Remove Procedure"
+                                  style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: '#ef4444',
+                                    fontSize: '0.75rem',
+                                    cursor: 'pointer',
+                                    padding: '0 2px'
+                                  }}
+                                >
+                                  🗑️
+                                </button>
+                              </div>
+                            </div>
+                            <p style={{ margin: '2px 0 0 24px', fontSize: '0.7rem', color: 'var(--app-muted)' }}>
+                              Target: <strong style={{ color: 'var(--app-text-secondary)' }}>{tp.condition}</strong> • {tp.description}
+                            </p>
+                          </>
+                        )}
                       </div>
                     ))}
 
@@ -911,7 +1057,7 @@ function ImageUpload() {
                       background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.15), rgba(59, 130, 246, 0.15))',
                       border: '1px solid rgba(6, 182, 212, 0.4)',
                       display: 'flex',
-                      justify: 'space-between',
+                      justifyContent: 'space-between',
                       alignItems: 'center'
                     }}>
                       <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--app-text)' }}>
