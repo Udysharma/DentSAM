@@ -188,13 +188,13 @@ export function generateDentSamPdfReport(options: PdfReportOptions): jsPDF {
       i + 1,
       tp.condition,
       tp.procedureName,
-      `$${tp.estCostMin} - $${tp.estCostMax}`
+      `Rs. ${tp.estCostMin.toLocaleString('en-IN')} - Rs. ${tp.estCostMax.toLocaleString('en-IN')}`
     ]);
 
     const totalMin = options.treatmentPlan.reduce((acc, item) => acc + item.estCostMin, 0);
     const totalMax = options.treatmentPlan.reduce((acc, item) => acc + item.estCostMax, 0);
 
-    planRows.push(['', 'TOTAL ESTIMATED COST', '', `$${totalMin} - $${totalMax}`]);
+    planRows.push(['', 'TOTAL ESTIMATED COST', '', `Rs. ${totalMin.toLocaleString('en-IN')} - Rs. ${totalMax.toLocaleString('en-IN')}`]);
 
     autoTable(doc, {
       startY: currentY + 4,

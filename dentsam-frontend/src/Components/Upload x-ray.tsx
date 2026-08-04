@@ -940,7 +940,7 @@ function ImageUpload() {
                                 type="number"
                                 className="xr-input"
                                 value={tp.estCostMin}
-                                placeholder="Min Cost ($)"
+                                placeholder="Min Cost (₹)"
                                 style={{ width: '100px' }}
                                 onChange={(e) => {
                                   const val = Number(e.target.value) || 0;
@@ -951,7 +951,7 @@ function ImageUpload() {
                                 type="number"
                                 className="xr-input"
                                 value={tp.estCostMax}
-                                placeholder="Max Cost ($)"
+                                placeholder="Max Cost (₹)"
                                 style={{ width: '100px' }}
                                 onChange={(e) => {
                                   const val = Number(e.target.value) || 0;
@@ -1004,7 +1004,7 @@ function ImageUpload() {
                               </label>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--app-accent)', fontFamily: 'monospace' }}>
-                                  ${tp.estCostMin} - ${tp.estCostMax}
+                                  ₹{tp.estCostMin.toLocaleString('en-IN')} - ₹{tp.estCostMax.toLocaleString('en-IN')}
                                 </span>
                                 <button
                                   type="button"
@@ -1064,7 +1064,7 @@ function ImageUpload() {
                         TOTAL ESTIMATED COST:
                       </span>
                       <span style={{ fontSize: '0.9rem', fontWeight: 800, color: '#38bdf8', fontFamily: 'monospace' }}>
-                        ${treatmentPlan.filter(tp => tp.selected).reduce((acc, tp) => acc + tp.estCostMin, 0)} - ${treatmentPlan.filter(tp => tp.selected).reduce((acc, tp) => acc + tp.estCostMax, 0)}
+                        ₹{treatmentPlan.filter(tp => tp.selected).reduce((acc, tp) => acc + tp.estCostMin, 0).toLocaleString('en-IN')} - ₹{treatmentPlan.filter(tp => tp.selected).reduce((acc, tp) => acc + tp.estCostMax, 0).toLocaleString('en-IN')}
                       </span>
                     </div>
                   </div>
