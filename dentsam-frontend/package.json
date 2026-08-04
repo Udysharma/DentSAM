@@ -5,7 +5,7 @@
   "dependencies": {
     "@types/react": "^18.0.28",
     "@types/react-dom": "^18.0.11",
-    "axios": "^0.27.2",
+    "axios": "^0.33.0",
     "bootstrap": "^5.3.8",
     "framer-motion": "^12.42.2",
     "jspdf": "^4.2.1",
@@ -21,8 +21,8 @@
   },
   "devDependencies": {
     "@types/node": "^18.0.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^5.4.11"
+    "@vitejs/plugin-react": "^6.0.5",
+    "vite": "^8.2.0"
   },
   "scripts": {
     "dev": "vite",
