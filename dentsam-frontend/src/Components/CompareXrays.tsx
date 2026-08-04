@@ -316,15 +316,16 @@ export default function CompareXrays() {
         </div>
       ) : xrays.length < 2 ? (
         <div style={{
-          background: 'rgba(15, 23, 42, 0.75)',
-          border: '1px dashed rgba(56, 189, 248, 0.3)',
+          background: 'var(--app-surface)',
+          border: '1px dashed var(--app-border)',
           borderRadius: '20px',
           padding: '50px 20px',
-          textAlign: 'center'
+          textAlign: 'center',
+          boxShadow: 'var(--app-shadow-md, 0 4px 20px rgba(0,0,0,0.05))'
         }}>
           <div style={{ fontSize: '40px', marginBottom: '12px' }}>🩻</div>
-          <h3 style={{ margin: '0 0 8px', color: '#f8fafc' }}>Insufficient X-Rays for Comparison</h3>
-          <p style={{ margin: 0, color: '#94a3b8', fontSize: '14px' }}>
+          <h3 style={{ margin: '0 0 8px', color: 'var(--app-text)' }}>Insufficient X-Rays for Comparison</h3>
+          <p style={{ margin: 0, color: 'var(--app-muted)', fontSize: '14px' }}>
             This patient currently has {xrays.length} X-Ray scan on record. At least 2 scans are needed to compare before vs. after progress.
           </p>
         </div>
@@ -460,11 +461,12 @@ export default function CompareXrays() {
             /* Side-by-Side Mode */
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px', marginBottom: '30px' }}>
               <div style={{
-                background: 'rgba(15, 23, 42, 0.75)',
+                background: 'var(--app-surface)',
                 border: '1px solid rgba(239, 68, 68, 0.4)',
                 borderRadius: '16px',
                 padding: '16px',
-                overflow: 'hidden'
+                overflow: 'hidden',
+                boxShadow: 'var(--app-shadow-md, 0 4px 20px rgba(0,0,0,0.05))'
               }}>
                 <div style={{ fontSize: '13px', fontWeight: 700, color: '#ef4444', marginBottom: '12px' }}>
                   🔴 SCAN A (BEFORE / PRE-OP)
@@ -477,13 +479,14 @@ export default function CompareXrays() {
               </div>
 
               <div style={{
-                background: 'rgba(15, 23, 42, 0.75)',
-                border: '1px solid rgba(34, 197, 94, 0.4)',
+                background: 'var(--app-surface)',
+                border: '1px solid rgba(16, 185, 129, 0.4)',
                 borderRadius: '16px',
                 padding: '16px',
-                overflow: 'hidden'
+                overflow: 'hidden',
+                boxShadow: 'var(--app-shadow-md, 0 4px 20px rgba(0,0,0,0.05))'
               }}>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#22c55e', marginBottom: '12px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#10b981', marginBottom: '12px' }}>
                   🟢 SCAN B (AFTER / POST-OP)
                 </div>
                 <img
