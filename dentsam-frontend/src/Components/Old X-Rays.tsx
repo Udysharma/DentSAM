@@ -242,6 +242,13 @@ export default function ViewXrays() {
           <button className="app-btn app-btn-secondary" onClick={() => navigate(-1)} style={{ flexShrink: 0 }}>
             ← Back
           </button>
+          <button
+            className="app-btn app-btn-secondary"
+            onClick={() => navigate('/CompareXrays', { state: { clinicId } })}
+            style={{ flexShrink: 0, borderColor: 'var(--app-accent)', color: 'var(--app-accent)' }}
+          >
+            🩻 Compare Scans
+          </button>
           <h2 style={{
             fontFamily: "'Inter', sans-serif", fontSize: 'clamp(1.2rem, 2.5vw, 1.5rem)',
             fontWeight: 700, color: 'var(--app-text)', margin: 0, flex: 1,

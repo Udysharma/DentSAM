@@ -9,6 +9,7 @@ import { apiUrl, aiUrl } from '../config/api';
 import { useTheme } from '../context/ThemeContext';
 import { CLASS_DATA, getRec } from '../config/constants';
 import { generateDentSamPdfReport } from '../utils/pdfGenerator';
+import { generateTreatmentPlanFromDetections, TreatmentProcedure } from '../config/treatmentPlanHelper';
 import teeth from '../assets/image9.png';
 
 interface Detection {
@@ -65,6 +66,15 @@ function ImageUpload() {
   const [patientSex, setPatientSex] = useState("");
   const [fetchingPatient, setFetchingPatient] = useState(false);
   const [patientStatus, setPatientStatus] = useState<"idle" | "found" | "not-found">("idle");
+  const [treatmentPlan, setTreatmentPlan] = useState<TreatmentProcedure[]>([]);
+
+  useEffect(() => {
+    if (boxes.length > 0) {
+      setTreatmentPlan(generateTreatmentPlanFromDetections(boxes));
+    } else {
+      setTreatmentPlan([]);
+    }
+  }, [boxes]);
 
   // ── Toast ──────────────────────────────────────────────────────────────
   const [toast, setToast] = useState<{ msg: string; type: "info" | "success" | "error" } | null>(null);
@@ -288,7 +298,13 @@ function ImageUpload() {
         totalFindings: boxes.length
       },
       imageDataUrl: imgData,
-      findings: formattedFindings
+      findings: formattedFindings,
+      treatmentPlan: treatmentPlan.filter(tp => tp.selected).map(tp => ({
+        procedureName: tp.procedureName,
+        condition: tp.condition,
+        estCostMin: tp.estCostMin,
+        estCostMax: tp.estCostMax
+      }))
     });
 
     return { doc, pName };
@@ -839,6 +855,72 @@ function ImageUpload() {
                         </div>
                       );
                     })}
+                  </div>
+                </div>
+              )}
+
+              {/* Treatment Plan & Cost Estimator */}
+              {treatmentPlan.length > 0 && (
+                <div className="detect-panel" style={{ border: '1px solid rgba(6, 182, 212, 0.3)', background: 'rgba(6, 182, 212, 0.03)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                    <span className="xr-section-title" style={{ margin: 0 }}>📑 AI Treatment Plan & Cost</span>
+                    <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--app-accent)', background: 'var(--app-accent-glow)', padding: '2px 8px', borderRadius: 4 }}>
+                      ESTIMATOR
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {treatmentPlan.map((tp, idx) => (
+                      <div
+                        key={tp.id}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: '8px',
+                          background: 'var(--app-surface-2)',
+                          border: `1px solid ${tp.selected ? 'rgba(6, 182, 212, 0.3)' : 'var(--app-border)'}`,
+                          opacity: tp.selected ? 1 : 0.5,
+                          transition: 'all 0.2s'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.8rem', fontWeight: 700, color: 'var(--app-text)' }}>
+                            <input
+                              type="checkbox"
+                              checked={tp.selected}
+                              onChange={() => {
+                                setTreatmentPlan(prev => prev.map((item, i) => i === idx ? { ...item, selected: !item.selected } : item));
+                              }}
+                            />
+                            {tp.procedureName}
+                          </label>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--app-accent)', fontFamily: 'monospace' }}>
+                            ${tp.estCostMin} - ${tp.estCostMax}
+                          </span>
+                        </div>
+                        <p style={{ margin: '2px 0 0 24px', fontSize: '0.7rem', color: 'var(--app-muted)' }}>
+                          Target: <strong style={{ color: 'var(--app-text-secondary)' }}>{tp.condition}</strong> • {tp.description}
+                        </p>
+                      </div>
+                    ))}
+
+                    {/* Total Cost Summary */}
+                    <div style={{
+                      marginTop: 6,
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.15), rgba(59, 130, 246, 0.15))',
+                      border: '1px solid rgba(6, 182, 212, 0.4)',
+                      display: 'flex',
+                      justify: 'space-between',
+                      alignItems: 'center'
+                    }}>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--app-text)' }}>
+                        TOTAL ESTIMATED COST:
+                      </span>
+                      <span style={{ fontSize: '0.9rem', fontWeight: 800, color: '#38bdf8', fontFamily: 'monospace' }}>
+                        ${treatmentPlan.filter(tp => tp.selected).reduce((acc, tp) => acc + tp.estCostMin, 0)} - ${treatmentPlan.filter(tp => tp.selected).reduce((acc, tp) => acc + tp.estCostMax, 0)}
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}

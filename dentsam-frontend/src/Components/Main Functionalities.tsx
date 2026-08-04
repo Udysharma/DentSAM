@@ -196,6 +196,22 @@ function MainFunctionalities() {
       tag: 'All',
     },
     {
+      to: '/CompareXrays',
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="3" width="20" height="18" rx="2"/>
+          <line x1="12" y1="3" x2="12" y2="21"/>
+          <polyline points="8 8 5 12 8 16"/>
+          <polyline points="16 8 19 12 16 16"/>
+        </svg>
+      ),
+      title: 'Compare X-Rays',
+      description: 'Compare pre-op vs. post-op OPG scans with interactive split-slider',
+      accentColor: '#ec4899',
+      gradient: 'linear-gradient(135deg, rgba(236,72,153,0.15), rgba(168,85,247,0.08))',
+      tag: 'Visual',
+    },
+    {
       to: '/Profile',
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
