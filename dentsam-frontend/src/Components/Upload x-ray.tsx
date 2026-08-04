@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { apiUrl, aiUrl } from '../config/api';
 import { useTheme } from '../context/ThemeContext';
 import { CLASS_DATA, getRec } from '../config/constants';
+import { generateDentSamPdfReport } from '../utils/pdfGenerator';
 import teeth from '../assets/image9.png';
 
 interface Detection {
@@ -264,118 +265,32 @@ function ImageUpload() {
 
   // ── PDF ─────────────────────────────────────────────────────────────────
   const generatePdfDoc = () => {
-    const doc = new jsPDF();
     const pName = patientName || "Anonymous";
-    
-    // Header Banner
-    doc.setFillColor(15, 23, 42); // slate-900
-    doc.rect(0, 0, 210, 26, 'F');
-    
-    if (logoRef.current) {
-      const logoImg = logoRef.current;
-      const tempCanvas = document.createElement("canvas");
-      tempCanvas.width = logoImg.naturalWidth || 100;
-      tempCanvas.height = logoImg.naturalHeight || 100;
-      const ctx = tempCanvas.getContext("2d");
-      if (ctx) {
-        ctx.drawImage(logoImg, 0, 0, tempCanvas.width, tempCanvas.height);
-        ctx.globalCompositeOperation = "source-in";
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
-        const whiteLogoDataUrl = tempCanvas.toDataURL("image/png");
-        doc.addImage(whiteLogoDataUrl, "PNG", 14, 6, 12, 12);
-      }
-      
-      // Draw "Dent" in white
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(18);
-      doc.setTextColor(255, 255, 255);
-      doc.text("Dent", 28, 15);
-      
-      // Draw "SAM" in cyan
-      doc.setTextColor(6, 182, 212); // var(--app-accent) equivalent
-      const dentWidth = doc.getTextWidth("Dent");
-      doc.text("SAM", 28 + dentWidth, 15);
-      
-      // Draw "AI Diagnostic Report" in light gray
-      doc.setTextColor(200, 200, 200);
-      doc.setFont("helvetica", "normal");
-      const samWidth = doc.getTextWidth("SAM");
-      doc.text(" AI Diagnostic Report", 28 + dentWidth + samWidth, 15);
-    } else {
-      doc.setTextColor(255, 255, 255);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(18);
-      doc.text("DentSAM AI Diagnostic Report", 14, 15);
-    }
-    
-    // Patient Info Card
-    doc.setDrawColor(226, 232, 240); // slate-200 border
-    doc.setFillColor(248, 250, 252); // slate-50 fill
-    doc.roundedRect(10, 32, 190, 28, 3, 3, 'FD');
+    const imgData = canvasRef.current ? canvasRef.current.toDataURL("image/jpeg", 0.95) : undefined;
 
-    doc.setTextColor(15, 23, 42); // slate-900 text
-    doc.setFontSize(11);
-    doc.setFont("helvetica", "bold");
-    doc.text("Patient Information", 16, 40);
-    
-    doc.setTextColor(71, 85, 105); // slate-500 text
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.text(`Name: ${pName}`, 16, 48);
-    doc.text(`Age: ${patientAge || "N/A"}  |  Sex: ${patientSex || "N/A"}`, 16, 54);
-    doc.text(`Date of Scan: ${new Date().toLocaleDateString()}`, 110, 48);
-    doc.text(`Total Findings: ${boxes.length}`, 110, 54);
-    
-    // Image Section Card
-    const imgData = canvasRef.current!.toDataURL("image/jpeg", 0.95);
-    const pdfWidth = doc.internal.pageSize.getWidth() - 28;
-    const imgProps = doc.getImageProperties(imgData);
-    const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-    
-    doc.setDrawColor(226, 232, 240); // slate-200 border
-    doc.setFillColor(255, 255, 255); // white fill
-    doc.roundedRect(10, 66, 190, pdfHeight + 16, 3, 3, 'FD');
-
-    doc.setTextColor(15, 23, 42);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.text("X-Ray Analysis", 16, 74);
-    
-    doc.addImage(imgData, "JPEG", 14, 78, pdfWidth, pdfHeight);
-    
-    // Findings Section
-    const tableStartY = 66 + pdfHeight + 16 + 8;
-    
-    doc.setTextColor(15, 23, 42);
-    doc.setFontSize(11);
-    doc.setFont("helvetica", "bold");
-    doc.text("Detailed Findings", 10, tableStartY - 4);
-    
-    autoTable(doc, {
-      startY: tableStartY,
-      head: [["#", "Condition", "Confidence", "Severity", "Suggestion"]],
-      body: boxes.map((item, i) => {
-        const lk = typeof item.label === "number" ? Object.keys(CLASS_DATA)[item.label] : item.label;
-        const d = CLASS_DATA[lk] || { sev: 'Unknown', rec: { high: 'Consult Dentist', medium: 'Consult Dentist', low: 'Consult Dentist' } };
-        return [i + 1, lk, `${(item.conf * 100).toFixed(1)}%`, d.sev, getRec(d, item.conf)];
-      }),
-      theme: "striped", 
-      headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold' },
-      styles: { fontSize: 9, cellPadding: 5, textColor: [71, 85, 105] },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      margin: { left: 10, right: 10 }
+    const formattedFindings = boxes.map((item) => {
+      const lk = typeof item.label === "number" ? Object.keys(CLASS_DATA)[item.label] : item.label;
+      const d = CLASS_DATA[lk] || { sev: 'Unknown' };
+      return {
+        condition: lk,
+        confidence: item.conf,
+        severity: d.sev,
+        suggestion: getRec(d, item.conf)
+      };
     });
-    
-    // Footer (No Border)
-    const pageCount = (doc as any).internal.getNumberOfPages();
-    for(let i = 1; i <= pageCount; i++) {
-        doc.setPage(i);
-        doc.setFontSize(8);
-        doc.setTextColor(150);
-        doc.text(`Generated by DentSAM AI • Page ${i} of ${pageCount}`, 10, doc.internal.pageSize.getHeight() - 10);
-    }
-    
+
+    const doc = generateDentSamPdfReport({
+      title: 'AI Diagnostic Report',
+      patientInfo: {
+        name: pName,
+        age: patientAge,
+        sex: patientSex,
+        totalFindings: boxes.length
+      },
+      imageDataUrl: imgData,
+      findings: formattedFindings
+    });
+
     return { doc, pName };
   };
 

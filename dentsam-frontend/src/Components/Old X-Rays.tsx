@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import api from '../lib/axiosInstance';
+import { generateDentSamPdfReport } from '../utils/pdfGenerator';
 
 interface Detection {
   label: string;
@@ -84,47 +83,23 @@ export default function ViewXrays() {
 
   // ── PDF Report ────────────────────────────────────────────────
   function downloadPDF(xray: XRay, idx: number) {
-    const doc = new jsPDF();
+    const formattedFindings = (xray.detectionResult || []).map(d => ({
+      condition: d.label,
+      confidence: d.conf
+    }));
 
-    doc.setFillColor(14, 165, 233);
-    doc.rect(0, 0, 210, 28, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text('DentSAM — Dental X-Ray Report', 14, 12);
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 22);
-    if (xray.xrayDate) doc.text(`X-Ray Date: ${new Date(xray.xrayDate).toLocaleDateString()}`, 120, 22);
-
-    doc.setTextColor(0, 0, 0);
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`X-Ray #${idx + 1}`, 14, 40);
-
-    if (xray.detectionResult && xray.detectionResult.length > 0) {
-      const rows = xray.detectionResult.map(d => [d.label, `${(d.conf * 100).toFixed(1)}%`]);
-      autoTable(doc, {
-        startY: 46,
-        head: [['Condition', 'Confidence']],
-        body: rows,
-        headStyles: { fillColor: [14, 165, 233] },
-      });
-    } else {
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.text('No anomalies detected — Healthy!', 14, 50);
-    }
-
-    if (xray.detectionComment) {
-      const finalY = (doc as any).lastAutoTable?.finalY || 60;
-      doc.setFontSize(11);
-      doc.setFont('helvetica', 'bold');
-      doc.text("Doctor's Note:", 14, finalY + 12);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      doc.text(xray.detectionComment, 14, finalY + 20, { maxWidth: 180 });
-    }
+    const doc = generateDentSamPdfReport({
+      title: 'AI Diagnostic Report',
+      patientInfo: {
+        name: patientName || `Patient #${clinicId}`,
+        clinicId: clinicId,
+        scanDate: xray.xrayDate ? new Date(xray.xrayDate).toLocaleDateString() : new Date(xray.createdAt).toLocaleDateString(),
+        totalFindings: formattedFindings.length
+      },
+      imageDataUrl: xray.imageUrl,
+      findings: formattedFindings,
+      doctorNotes: xray.detectionComment
+    });
 
     doc.save(`xray-report-${idx + 1}.pdf`);
   }

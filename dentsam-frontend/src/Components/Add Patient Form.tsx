@@ -1,9 +1,9 @@
 import { useForm } from 'react-hook-form';
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from 'react';
-import jsPDF from 'jspdf';
 import registerImage from '../assets/Register patient data.png';
 import api from '../lib/axiosInstance';
+import { generateDentSamPdfReport } from '../utils/pdfGenerator';
 
 interface PatientFormData {
   firstName: string;
@@ -105,44 +105,23 @@ function PatientRegister() {
   const downloadRegistrationPDF = () => {
     if (!registeredPatient) return;
 
-    const doc = new jsPDF();
     const fullName = `${registeredPatient.firstName} ${registeredPatient.lastName || ''}`.trim();
+    const ageVal = registeredPatient.birthDate ? `${calculateAge(registeredPatient.birthDate)}` : undefined;
 
-    doc.setFillColor(37, 99, 235);
-    doc.rect(0, 0, 210, 32, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(20);
-    doc.text('DentSAM — Patient Registration', 14, 18);
-    doc.setFontSize(10);
-    doc.text('Registration Confirmation Receipt', 14, 26);
-
-    doc.setTextColor(30, 41, 59);
-    doc.setFontSize(12);
-
-    let y = 46;
-    const row = (label: string, value: string) => {
-      doc.setFont('helvetica', 'bold');
-      doc.text(`${label}:`, 14, y);
-      doc.setFont('helvetica', 'normal');
-      doc.text(value || 'N/A', 70, y);
-      y += 10;
-    };
-
-    row('Patient Name', fullName);
-    row('Clinic ID', String(registeredPatient.clinicId));
-    row('Gender', registeredPatient.gender);
-    row('Birth Date', registeredPatient.birthDate ? new Date(registeredPatient.birthDate).toLocaleDateString() : 'N/A');
-    row('Age', registeredPatient.birthDate ? `${calculateAge(registeredPatient.birthDate)} years` : 'N/A');
-    row('Phone', registeredPatient.phone);
-    row('Email', registeredPatient.email);
-    row('Registered On', new Date().toLocaleString());
-
-    doc.setDrawColor(226, 232, 240);
-    doc.line(14, y, 196, y);
-    y += 10;
-    doc.setFontSize(9);
-    doc.setTextColor(100, 116, 139);
-    doc.text('Please keep this Clinic ID for future visits and X-ray records.', 14, y);
+    const doc = generateDentSamPdfReport({
+      title: 'Patient Registration Receipt',
+      patientInfo: {
+        name: fullName,
+        clinicId: registeredPatient.clinicId,
+        sex: registeredPatient.gender,
+        age: ageVal,
+        birthDate: registeredPatient.birthDate ? new Date(registeredPatient.birthDate).toLocaleDateString() : undefined,
+        phone: registeredPatient.phone,
+        email: registeredPatient.email,
+        scanDate: new Date().toLocaleDateString(),
+      },
+      doctorNotes: 'Registration complete. Keep this Clinic ID for future visits and X-ray diagnostic records.'
+    });
 
     const safeName = fullName.replace(/[^a-z0-9]/gi, '_').toLowerCase() || 'patient';
     doc.save(`${safeName}_registration_receipt.pdf`);
