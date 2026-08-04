@@ -31,7 +31,7 @@ export default function Profile() {
   const fetchProfile = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/api/dentist/profile');
+      const res = await api.get('/api/dentists/profile');
       const d = res.data;
       if (d) {
         setFirstName(d.firstName || '');
@@ -84,7 +84,7 @@ export default function Profile() {
         payload.newPassword = newPassword;
       }
 
-      const res = await api.patch('/api/dentist/profile', payload);
+      const res = await api.patch('/api/dentists/profile', payload);
       toast.success(res.data?.message || 'Profile updated successfully!');
 
       // Update doctor name in token/state if updated
