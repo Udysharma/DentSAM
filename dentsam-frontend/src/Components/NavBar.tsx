@@ -106,6 +106,13 @@ export default function NavBar() {
         },
         '/CompareXrays': {
             links: [
+                { text: 'Cost Analyzer', target: '/CostAnalyzer' },
+                { text: 'Dashboard', target: '/MainFunctions' },
+                { text: 'Logout', target: '/', isLogout: true, isPrimary: true }
+            ]
+        },
+        '/CostAnalyzer': {
+            links: [
                 { text: 'Dashboard', target: '/MainFunctions' },
                 { text: 'Logout', target: '/', isLogout: true, isPrimary: true }
             ]
