@@ -2,14 +2,12 @@
 
 <br/>
 
-## Used Technologies
 * [NodeJS](https://nodejs.org/)
 * [ExpressJS](https://www.expresjs.org/)
 * [MongoDB](https://www.mongodb.com/)
 * [Mongoose ODM](https://mongoosejs.com/) 
-* [Firebase](https://firebase.google.com/)
 * [JSON Web Token](https://jwt.io/)
-* [Nodemailer](https://nodemailer.com/)
+* [Brevo Transactional Email REST API](https://www.brevo.com/)
 * [Bcrypt.js](https://www.npmjs.com/package/bcrypt)
 * [Multer](https://www.npmjs.com/package/multer)
 * [joi](https://joi.dev/)
