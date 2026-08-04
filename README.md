@@ -75,7 +75,7 @@ In seconds, the system detects conditions like dental caries, infections, impact
 | ☁️ **Cloud Storage** | X-rays and PDF reports stored securely in Cloudinary |
 | 🔐 **Secure Auth** | JWT-based login + OTP email verification |
 | 🌐 **Google OAuth** | Sign in with Google via Passport.js |
-| 📧 **Email Notifications** | Branded email system for OTP delivery via Nodemailer |
+| 📧 **Email Notifications** | Branded dark-theme OTP delivery via Brevo Transactional REST API |
 | 💬 **AI Chatbot** | Integrated Groq-powered chatbot for quick queries |
 | 📊 **X-Ray History** | View full history of past X-rays per patient |
 
@@ -103,7 +103,7 @@ In seconds, the system detects conditions like dental caries, infections, impact
 │   Frontend      │      Backend          │      AI Service           │
 │  React 18 + TS  │  Node.js 20 + Express │   Python + FastAPI        │
 │  Vite + Nginx   │  MongoDB + Mongoose   │                           │
-│  jsPDF          │  JWT + Nodemailer     │   YOLO11 (best5.pt)       │
+│  jsPDF          │  JWT + Brevo REST API │   YOLO11 (best5.pt)       │
 │  framer-motion  │  Multer + Cloudinary  │   MobileSAM               │
 │  react-zoom-    │  Passport (OAuth)     │   ROI CNN Model           │
 │  pan-pinch      │  Groq SDK             │   OpenCV + scikit-image   │
@@ -147,14 +147,14 @@ Fill in your credentials:
 | `MONGOURI` | Your MongoDB Atlas connection string |
 | `ACCESS_TOKEN_SECRET` | Long random secret (use `openssl rand -hex 32`) |
 | `REFRESH_TOKEN_SECRET` | A different long random secret |
+| `BREVO_API_KEY` | Brevo Transactional Email API Key (`xkeysib-...`) |
+| `BREVO_TEMPLATE_ID` | Brevo Email Template ID (default: `3`) |
 | `CLOUDINARY_CLOUD_NAME` | Your Cloudinary cloud name |
 | `CLOUDINARY_API_KEY` | Your Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | Your Cloudinary API secret |
 | `CLIENT_ID` | Google OAuth client ID |
 | `CLIENT_SECRET` | Google OAuth client secret |
 | `GOOGLE_CALLBACK_URL` | Google OAuth callback URL |
-| `EMAIL` | Gmail address for OTP emails |
-| `PASSWORD` | Gmail app password (requires 2FA) |
 | `GROQ_API_KEY` | Groq API key for AI chatbot |
 | `AI_MODEL_URL` | URL of the running Python AI service |
 
