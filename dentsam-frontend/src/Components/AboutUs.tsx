@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
+import shivanandImg from '../assets/shivanand.jpg';
+import guideImg from '../assets/guide.jpg';
 
 function useInView(threshold = 0.1) {
   const ref = useRef<HTMLDivElement>(null);
@@ -16,10 +18,10 @@ function useInView(threshold = 0.1) {
 }
 
 const TEAM = [
-  { initials: 'SS', name: 'Shivanad Shukla', role: 'Backend Developer', color: '#3b82f6' },
+  { initials: 'SS', name: 'Shivanad Shukla', role: 'Backend Developer', color: '#3b82f6', image: shivanandImg },
   { initials: 'UN', name: 'Unnati', role: 'Frontend Developer', color: '#8b5cf6' },
   { initials: 'US', name: 'Uday Sharma', role: 'ML & AI Developer', color: '#10b981' },
-  { initials: 'AS', name: 'Amit Kumar Sanger', role: 'Guide & Mentor', color: '#f59e0b' },
+  { initials: 'AS', name: 'Amit Kumar Sanger', role: 'Guide & Mentor', color: '#f59e0b', image: guideImg },
 ];
 
 const TECH_STACK = [
@@ -566,8 +568,12 @@ function AboutUs() {
           <div className="team-grid">
             {TEAM.map((member) => (
               <div key={member.name} className="t-card" style={{ '--tc-color': member.color } as React.CSSProperties}>
-                <div className="t-avatar" style={{ background: `linear-gradient(135deg, ${member.color}, ${member.color}99)` }}>
-                  {member.initials}
+                <div className="t-avatar" style={{ background: member.image ? 'transparent' : `linear-gradient(135deg, ${member.color}, ${member.color}99)` }}>
+                  {member.image ? (
+                    <img src={member.image} alt={member.name} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                  ) : (
+                    member.initials
+                  )}
                 </div>
                 <div className="t-name">{member.name}</div>
                 <div className="t-role">{member.role}</div>
