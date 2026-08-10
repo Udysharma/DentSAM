@@ -18,10 +18,10 @@ function useInView(threshold = 0.1) {
 }
 
 const TEAM = [
-  { initials: 'SS', name: 'Shivanad Shukla', role: 'Backend Developer', color: '#3b82f6', image: shivanandImg },
-  { initials: 'UN', name: 'Unnati', role: 'Frontend Developer', color: '#8b5cf6' },
-  { initials: 'US', name: 'Uday Sharma', role: 'ML & AI Developer', color: '#10b981' },
   { initials: 'AS', name: 'Amit Kumar Sanger', role: 'Guide & Mentor', color: '#f59e0b', image: guideImg },
+  { initials: 'SS', name: 'Shivanad Shukla', role: 'Backend Developer', color: '#3b82f6', image: shivanandImg },
+  { initials: 'US', name: 'Uday Sharma', role: 'ML & AI Developer', color: '#10b981' },
+  { initials: 'UN', name: 'Unnati', role: 'Frontend Developer', color: '#8b5cf6' },
 ];
 
 const TECH_STACK = [
