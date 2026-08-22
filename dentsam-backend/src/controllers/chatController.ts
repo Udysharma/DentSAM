@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
-import Groq from 'groq-sdk';
+import { GoogleGenAI } from '@google/genai';
 import { asyncHandler } from '../utils/asyncHandler';
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export const chat = asyncHandler(async (req: Request, res: Response) => {
     const { message } = req.body;
@@ -18,13 +18,12 @@ export const chat = asyncHandler(async (req: Request, res: Response) => {
     Keep answers short and simple.
     Question: ${message}`;
 
-    const completion = await groq.chat.completions.create({
-        model: 'groq/compound',
-        messages: [{ role: 'user', content: prompt }],
-        max_tokens: 500,
+    const completion = await ai.models.generateContent({
+        model: 'gemini-3.6-flash',
+        contents: prompt,
     });
 
-    const response = completion.choices[0].message.content || '';
+    const response = completion.text || '';
 
     res.status(200).json({ reply: response });
 });
