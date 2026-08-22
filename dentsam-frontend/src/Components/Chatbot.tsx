@@ -204,6 +204,7 @@ export default function Chatbot() {
                     border: 2px solid rgba(8,145,178,0.5);
                     animation: fabPulse 2.2s ease-in-out infinite;
                     pointer-events: none;
+                    will-change: transform, opacity;
                 }
                 @keyframes fabPulse {
                     0%,100% { transform: scale(1); opacity: 0.6; }
@@ -217,6 +218,7 @@ export default function Chatbot() {
                     font-size: 1.6rem; z-index: 1;
                     box-shadow: 0 8px 24px rgba(8,145,178,0.45);
                     transition: all 0.3s cubic-bezier(0.16,1,0.3,1);
+                    will-change: transform;
                 }
                 .chat-fab:hover { transform: scale(1.1) translateY(-2px); box-shadow: 0 14px 32px rgba(8,145,178,0.5); }
                 .chat-window {
@@ -229,6 +231,7 @@ export default function Chatbot() {
                     animation: chatSlideUp 0.36s cubic-bezier(0.16,1,0.3,1) both;
                     border: 1px solid ${border};
                     background: ${bg};
+                    will-change: transform, opacity;
                 }
                 @keyframes chatSlideUp {
                     from { opacity: 0; transform: translateY(24px) scale(0.96); }
