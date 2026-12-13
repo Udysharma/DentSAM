@@ -94,7 +94,11 @@ export default function MyPatients() {
       setPatients(res.data);
       setFiltered(res.data);
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to load patients');
+      setError(
+        err.response?.data?.error ||
+          err.response?.data?.message ||
+          'Failed to load patients — backend may be waking up or blocked by CORS.'
+      );
     } finally {
       setLoading(false);
     }

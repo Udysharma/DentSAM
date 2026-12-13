@@ -402,19 +402,25 @@ export const getPatients = asyncHandler(async (req: Request, res: Response) => {
 
     // DB-level ownership: filter by dentistId rather than relying solely
     // on the dentist.patients reference array.
-    const patientIds = dentist.patients.map((p: any) => p.patientId);
+    const patientIds = dentist.patients.map((p: any) => p.patientId).filter(Boolean);
     const patients = await Patient.find({
         _id: { $in: patientIds },
         dentistId, // ensures only this dentist's patients are returned
     });
 
-    const xrayCounts = await XRay.aggregate([
-        { $match: { patientId: { $in: patientIds }, dentistId: dentist._id } },
-        { $group: { _id: '$patientId', count: { $sum: 1 } } },
-    ]);
     const countMap = new Map<string, number>();
-    for (const row of xrayCounts) {
-        countMap.set(String(row._id), row.count);
+    if (patientIds.length > 0) {
+        try {
+            const xrayCounts = await XRay.aggregate([
+                { $match: { patientId: { $in: patientIds }, dentistId: dentist._id } },
+                { $group: { _id: '$patientId', count: { $sum: 1 } } },
+            ]);
+            for (const row of xrayCounts) {
+                countMap.set(String(row._id), row.count);
+            }
+        } catch {
+            // Fall back cleanly to patient.xRays array lengths
+        }
     }
 
     const enriched = patients.map((p) => ({

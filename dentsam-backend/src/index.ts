@@ -79,20 +79,35 @@ app.use('/uploads', express.static('uploads'));
 // CORS — must use a specific origin list (not '*') when credentials: true,
 // otherwise browsers will block all credentialed requests in production.
 // De-duplicated: use a Set so the same origin never appears twice.
+const envOrigins = [
+    ...(process.env.FRONTEND_URL || '').split(','),
+    ...(process.env.FRONTEND_URLS || '').split(','),
+]
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
 const ALLOWED_ORIGINS = [
     ...new Set([
         'http://localhost:3000',
         'http://localhost:4000',
-        process.env.FRONTEND_URL || 'http://localhost:4000',
-    ].filter(Boolean))
+        'http://localhost:5173',
+        'https://dent-sam-two.vercel.app',
+        'https://dentsamu.vercel.app',
+        ...envOrigins,
+    ]),
 ];
+
+const VERCEL_DENTSAM_RE = /^https:\/\/(?:dent-?sam|dentsamu)(?:-[a-z0-9-]+)?\.vercel\.app$/i;
 
 app.use(
     cors({
         origin: (origin, callback) => {
             // Allow requests with no origin (curl, Postman, mobile apps)
             if (!origin) return callback(null, true);
-            if (ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
+            const normalized = origin.trim().replace(/\/+$/, '');
+            if (ALLOWED_ORIGINS.includes(normalized) || VERCEL_DENTSAM_RE.test(normalized)) {
+                return callback(null, true);
+            }
             callback(new Error(`CORS blocked for origin: ${origin}`));
         },
         exposedHeaders: ['auth-token'],
