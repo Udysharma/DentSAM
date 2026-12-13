@@ -9,17 +9,18 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+const STORAGE_KEY = 'dentsam-theme';
+
 export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [theme, setTheme] = useState<Theme>(() => {
-        const storedTheme = localStorage.getItem('theme');
+        const storedTheme = localStorage.getItem(STORAGE_KEY);
         if (storedTheme === 'light' || storedTheme === 'dark') {
             return storedTheme;
         }
-        return 'light'; // Default to classic UI (light)
+        return 'dark';
     });
 
     useEffect(() => {
-        localStorage.setItem('theme', theme);
         if (theme === 'dark') {
             document.documentElement.setAttribute('data-theme', 'dark');
         } else {
@@ -28,7 +29,11 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }, [theme]);
 
     const toggleTheme = () => {
-        setTheme(prev => prev === 'light' ? 'dark' : 'light');
+        setTheme(prev => {
+            const next = prev === 'light' ? 'dark' : 'light';
+            localStorage.setItem(STORAGE_KEY, next);
+            return next;
+        });
     };
 
     return (

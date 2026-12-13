@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 
 <head>
   <meta charset="utf-8" />
@@ -7,6 +7,11 @@
   <meta name="theme-color" content="#11110f" />
   <meta name="description" content="DentSAM — AI-Powered Dental X-Ray & OPG Analysis Platform" />
   <title>DentSAM — AI Dental Diagnostics</title>
+  <script>
+    if (localStorage.getItem('dentsam-theme') === 'light') {
+      document.documentElement.removeAttribute('data-theme');
+    }
+  </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="shortcut icon" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />

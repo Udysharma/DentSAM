@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import api from '../lib/axiosInstance';
-import WebGLField from './WebGLField';
 
 interface PatientSummary {
   _id: string;
@@ -185,12 +184,15 @@ export default function MainFunctionalities() {
           overflow: hidden;
           isolation: isolate;
         }
-        .ws-sidebar .wasm-canvas,
-        .ws-sidebar .canvas-fallback {
-          inset: 0;
-          width: 100%;
-          height: 100%;
-          opacity: 0.45;
+        .ws-sidebar-svg {
+          position: absolute;
+          top: 16px;
+          right: 16px;
+          width: 112px;
+          height: 112px;
+          pointer-events: none;
+          z-index: -1;
+          opacity: 0.22;
         }
         .ws-sidebar h1 {
           margin: 12px 0 8px;
@@ -308,20 +310,19 @@ export default function MainFunctionalities() {
           border: 1px solid var(--line);
           background: var(--bone);
           text-decoration: none;
-          transition: transform 220ms var(--ease), border-color 200ms ease, background 200ms ease;
+          transition: transform 200ms var(--ease), border-color 200ms ease, background 200ms ease;
         }
-        .ws-card:hover {
+        .ws-card:hover,
+        .ws-card:focus-visible {
           transform: translateY(-3px);
-          border-color: var(--ink);
-          background: var(--paper);
-        }
-        .ws-card--featured {
           border-color: var(--red);
           background: linear-gradient(155deg, rgba(255, 49, 38, 0.14) 0%, var(--paper) 65%);
+          outline: none;
         }
-        .ws-card--featured:hover {
+        .ws-card:active {
+          transform: translateY(-1px) scale(0.992);
           border-color: var(--red);
-          background: linear-gradient(155deg, rgba(255, 49, 38, 0.22) 0%, var(--paper) 65%);
+          background: linear-gradient(155deg, rgba(255, 49, 38, 0.24) 0%, var(--paper) 65%);
         }
         .ws-card-top {
           display: flex;
@@ -329,7 +330,12 @@ export default function MainFunctionalities() {
           align-items: center;
           margin-bottom: 20px;
         }
-        .ws-card--featured .status-chip {
+        .ws-card .status-chip {
+          transition: border-color 200ms ease, color 200ms ease;
+        }
+        .ws-card:hover .status-chip,
+        .ws-card:focus-visible .status-chip,
+        .ws-card:active .status-chip {
           border-color: rgba(255, 49, 38, 0.55);
           color: var(--red);
         }
@@ -354,13 +360,13 @@ export default function MainFunctionalities() {
           display: inline-flex;
           align-items: center;
           gap: 8px;
-          transition: transform 250ms var(--ease);
+          transition: transform 220ms var(--ease), color 200ms ease;
         }
-        .ws-card--featured .ws-arrow {
-          color: var(--red);
-        }
-        .ws-card:hover .ws-arrow {
+        .ws-card:hover .ws-arrow,
+        .ws-card:focus-visible .ws-arrow,
+        .ws-card:active .ws-arrow {
           transform: translateX(5px);
+          color: var(--red);
         }
         .ws-patient-list {
           border: 1px solid var(--line);
@@ -394,7 +400,21 @@ export default function MainFunctionalities() {
       <div className="ws-shell">
         {/* ── LEFT COLUMN: CLINICIAN NAME, DETAILS & LIVE TELEMETRY ── */}
         <aside className="ws-sidebar" aria-label="Clinician profile and status">
-          <WebGLField mode={2} />
+          <svg
+            className="ws-sidebar-svg"
+            viewBox="0 0 120 120"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="60" cy="60" r="50" stroke="currentColor" strokeWidth="1" strokeDasharray="3 4" />
+            <circle cx="60" cy="60" r="34" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1" />
+            <path
+              d="M60 32 C47 32 40 41 39 51 C38 60 43 68 45 77 C47 85 49 91 53 91 C56 91 58 83 60 77 C62 83 64 91 67 91 C71 91 73 85 75 77 C77 68 82 60 81 51 C80 41 73 32 60 32 Z"
+              stroke="currentColor"
+              strokeWidth="1.25"
+            />
+            <circle cx="96" cy="24" r="3" fill="#ff3126" />
+          </svg>
 
           <p className="section-number" style={{ margin: 0 }}>
             <span className="live-dot" aria-hidden="true" />
@@ -501,7 +521,7 @@ export default function MainFunctionalities() {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`ws-card${item.featured ? ' ws-card--featured' : ''}`}
+                  className="ws-card"
                 >
                   <div className="ws-card-top">
                     <span className="section-number" style={{ margin: 0 }}>
