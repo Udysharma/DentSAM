@@ -34,8 +34,26 @@ export interface PdfReportOptions {
   fileName?: string;
 }
 
+// DentSAM Design Tokens (RGB)
+const INK: [number, number, number] = [17, 17, 15];         // #11110f
+const BONE: [number, number, number] = [241, 238, 230];     // #f1eee6
+const PAPER: [number, number, number] = [233, 229, 220];    // #e9e5dc
+const VERMILION: [number, number, number] = [255, 49, 38];  // #ff3126
+const MUTED: [number, number, number] = [107, 102, 92];     // #6b665c
+const LINE: [number, number, number] = [208, 203, 193];     // #d0cbc1
+const WHITE: [number, number, number] = [255, 255, 255];
+
+/**
+ * Generates an editorial DentSAM diagnostic, receipt, or quotation PDF
+ * aligned cleanly with the Bone / Paper / Ink / Vermilion visual system.
+ */
 export function generateDentSamPdfReport(options: PdfReportOptions): jsPDF {
-  const doc = new jsPDF();
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 12;
+  const contentWidth = pageWidth - margin * 2;
+
   const {
     title = 'AI Diagnostic Report',
     patientInfo,
@@ -45,116 +63,179 @@ export function generateDentSamPdfReport(options: PdfReportOptions): jsPDF {
     customFields,
   } = options;
 
-  // 1. Header Banner (Dark Slate #0f172a)
-  doc.setFillColor(15, 23, 42);
-  doc.rect(0, 0, 210, 26, 'F');
+  // ── 1. HEADER BAR (#11110f Obsidian + #ff3126 Vermilion Baseline Rule) ──
+  doc.setFillColor(...INK);
+  doc.rect(0, 0, pageWidth, 27, 'F');
 
-  // DentSAM Logo Text
+  doc.setFillColor(...VERMILION);
+  doc.rect(0, 27, pageWidth, 0.9, 'F');
+
+  // Orbital DS emblem matching favicon / navbar
+  doc.setDrawColor(...BONE);
+  doc.setLineWidth(0.35);
+  doc.circle(margin + 5, 13.5, 4.6, 'S');
+  doc.setFillColor(...VERMILION);
+  doc.circle(margin + 8.3, 10.2, 0.9, 'F');
+
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.setTextColor(255, 255, 255);
-  doc.text('Dent', 14, 17);
+  doc.setFontSize(7.5);
+  doc.setTextColor(...BONE);
+  doc.text('DS', margin + 5, 14.5, { align: 'center' });
 
-  const dentWidth = doc.getTextWidth('Dent');
-  doc.setTextColor(6, 182, 212); // Cyan accent
-  doc.text('SAM', 14 + dentWidth, 17);
-
-  const samWidth = doc.getTextWidth('SAM');
-  doc.setTextColor(203, 213, 225); // Light slate
-  doc.setFont('helvetica', 'normal');
+  // Wordmark + Document Title
+  doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
-  doc.text(` ${title}`, 14 + dentWidth + samWidth, 17);
+  doc.setTextColor(...BONE);
+  doc.text('DentSAM', margin + 12.5, 12.5);
 
-  // 2. Patient Information Card
-  doc.setDrawColor(226, 232, 240); // slate-200 border
-  doc.setFillColor(248, 250, 252); // slate-50 fill
-  
-  const hasExtraFields = !!(
-    patientInfo.phone ||
-    patientInfo.email ||
-    (customFields && customFields.length > 0) ||
-    (options.taggedTeeth && options.taggedTeeth.length > 0)
-  );
-  const infoCardHeight = hasExtraFields ? 36 : 28;
-  
-  doc.roundedRect(10, 32, 190, infoCardHeight, 3, 3, 'FD');
-
-  doc.setTextColor(15, 23, 42); // slate-900
-  doc.setFontSize(11);
-  doc.setFont('helvetica', 'bold');
-  doc.text('Patient Information', 16, 40);
-
-  doc.setTextColor(71, 85, 105); // slate-600
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
+  doc.setFontSize(10);
+  doc.setTextColor(200, 195, 184);
+  doc.text(title.toUpperCase(), margin + 12.5, 19);
 
-  const pName = patientInfo.name || 'Anonymous';
-  const pAge = patientInfo.age ? `${patientInfo.age} yrs` : 'N/A';
-  const pSex = patientInfo.sex || 'N/A';
-  const scanDate = patientInfo.scanDate || new Date().toLocaleDateString();
+  // Right editorial metadata tag
+  doc.setFont('courier', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(180, 175, 164);
+  doc.text('CLINICAL DOCUMENT · OPG SYSTEM', pageWidth - margin, 11.5, { align: 'right' });
+  doc.setTextColor(...VERMILION);
+  doc.text(`DATE ${patientInfo.scanDate || new Date().toLocaleDateString()}`, pageWidth - margin, 17.5, {
+    align: 'right',
+  });
 
-  doc.text(`Name: ${pName}`, 16, 48);
-  doc.text(`Age: ${pAge}  |  Sex: ${pSex}`, 16, 54);
+  // ── 2. SECTION 01 / PATIENT DOSSIER (Sharp Bone Grid) ──
+  let currentY = 34;
+
+  const hasExtraRow = Boolean(
+    patientInfo.phone ||
+      patientInfo.email ||
+      (customFields && customFields.length > 0) ||
+      (options.taggedTeeth && options.taggedTeeth.length > 0)
+  );
+  const infoHeight = hasExtraRow ? 34 : 25;
+
+  doc.setFillColor(...BONE);
+  doc.setDrawColor(...INK);
+  doc.setLineWidth(0.35);
+  doc.rect(margin, currentY, contentWidth, infoHeight, 'FD');
+
+  // Top vermilion index strip inside dossier card
+  doc.setFont('courier', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(...VERMILION);
+  doc.text('01 / PATIENT DOSSIER', margin + 4, currentY + 5.5);
 
   if (patientInfo.clinicId) {
-    doc.text(`Clinic ID: ${patientInfo.clinicId}`, 110, 42);
-  }
-  doc.text(`Date of Scan: ${scanDate}`, 110, 48);
-
-  if (patientInfo.totalFindings !== undefined) {
-    doc.text(`Total Findings: ${patientInfo.totalFindings}`, 110, 54);
-  } else if (findings.length > 0) {
-    doc.text(`Total Findings: ${findings.length}`, 110, 54);
+    doc.setTextColor(...INK);
+    doc.text(`CLINIC ID #${patientInfo.clinicId}`, pageWidth - margin - 4, currentY + 5.5, { align: 'right' });
   }
 
-  if (hasExtraFields) {
-    let extraLine = '';
-    if (patientInfo.phone) extraLine += `Phone: ${patientInfo.phone}   `;
-    if (patientInfo.email) extraLine += `Email: ${patientInfo.email}`;
-    if (extraLine) doc.text(extraLine, 16, 61);
+  doc.setDrawColor(...LINE);
+  doc.setLineWidth(0.2);
+  doc.line(margin + 4, currentY + 7.5, pageWidth - margin - 4, currentY + 7.5);
+
+  const pName = patientInfo.name || 'Anonymous Patient';
+  const pAge = patientInfo.age ? `${patientInfo.age} yrs` : 'N/A';
+  const pSex = patientInfo.sex || 'N/A';
+  const findingsCount =
+    patientInfo.totalFindings !== undefined ? patientInfo.totalFindings : findings.length;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(...INK);
+  doc.text(pName, margin + 4, currentY + 13.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...MUTED);
+  doc.text(`Age: ${pAge}   ·   Sex: ${pSex}`, margin + 4, currentY + 19.5);
+
+  doc.setFont('courier', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...INK);
+  if (findingsCount > 0 || patientInfo.totalFindings !== undefined) {
+    doc.text(`FINDINGS DETECTED: ${findingsCount}`, pageWidth - margin - 4, currentY + 13.5, {
+      align: 'right',
+    });
+  }
+  if (patientInfo.birthDate) {
+    doc.setTextColor(...MUTED);
+    doc.text(`DOB: ${patientInfo.birthDate}`, pageWidth - margin - 4, currentY + 19.5, {
+      align: 'right',
+    });
+  }
+
+  if (hasExtraRow) {
+    doc.setDrawColor(...LINE);
+    doc.line(margin + 4, currentY + 22.5, pageWidth - margin - 4, currentY + 22.5);
+
+    const contactParts: string[] = [];
+    if (patientInfo.phone) contactParts.push(`Phone: ${patientInfo.phone}`);
+    if (patientInfo.email) contactParts.push(`Email: ${patientInfo.email}`);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...MUTED);
+    if (contactParts.length > 0) {
+      doc.text(contactParts.join('   ·   '), margin + 4, currentY + 28.5);
+    }
 
     if (customFields && customFields.length > 0) {
-      const customStr = customFields.map(f => `${f.label}: ${f.value}`).join('  |  ');
-      doc.text(customStr, 110, 61);
+      const customStr = customFields.map((f) => `${f.label}: ${f.value}`).join('  |  ');
+      doc.text(customStr, pageWidth - margin - 4, currentY + 28.5, { align: 'right' });
     } else if (options.taggedTeeth && options.taggedTeeth.length > 0) {
-      doc.text(`Tagged FDI Teeth: ${options.taggedTeeth.map(t => `#${t}`).join(', ')}`, 110, 61);
+      doc.setFont('courier', 'bold');
+      doc.setTextColor(...VERMILION);
+      doc.text(
+        `FDI TEETH: ${options.taggedTeeth.map((t) => `#${t}`).join(', ')}`,
+        pageWidth - margin - 4,
+        currentY + 28.5,
+        { align: 'right' }
+      );
     }
-  } else if (options.taggedTeeth && options.taggedTeeth.length > 0) {
-    doc.text(`Tagged FDI Teeth: ${options.taggedTeeth.map(t => `#${t}`).join(', ')}`, 16, 60);
   }
 
-  let currentY = 32 + infoCardHeight + 8;
+  currentY += infoHeight + 7;
 
-  // 3. Image Section (If present)
+  // ── 3. SECTION 02 / PANORAMIC RADIOGRAPH IMAGE (Obsidian Frame) ──
   if (imageDataUrl) {
     try {
       const imgProps = doc.getImageProperties(imageDataUrl);
-      const pdfWidth = doc.internal.pageSize.getWidth() - 28;
-      const pdfHeight = Math.min((imgProps.height * pdfWidth) / imgProps.width, 110);
+      const innerWidth = contentWidth - 4;
+      const pdfHeight = Math.min((imgProps.height * innerWidth) / imgProps.width, 96);
 
-      doc.setDrawColor(226, 232, 240);
-      doc.setFillColor(255, 255, 255);
-      doc.roundedRect(10, currentY, 190, pdfHeight + 14, 3, 3, 'FD');
+      doc.setFillColor(...PAPER);
+      doc.setDrawColor(...INK);
+      doc.setLineWidth(0.35);
+      doc.rect(margin, currentY, contentWidth, pdfHeight + 13, 'FD');
 
-      doc.setTextColor(15, 23, 42);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.text('X-Ray Analysis', 16, currentY + 8);
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...INK);
+      doc.text('02 / ANNOTATED RADIOGRAPH CAPTURE', margin + 4, currentY + 5.5);
 
-      doc.addImage(imageDataUrl, 'JPEG', 14, currentY + 12, pdfWidth, pdfHeight);
+      // Dark obsidian mount around OPG X-ray
+      doc.setFillColor(9, 9, 8);
+      doc.rect(margin + 2, currentY + 8, innerWidth, pdfHeight + 3, 'F');
+      doc.addImage(imageDataUrl, 'JPEG', margin + 2.5, currentY + 9, innerWidth - 1, pdfHeight + 1);
 
-      currentY += pdfHeight + 22;
+      currentY += pdfHeight + 20;
     } catch {
-      // Continue gracefully if image rendering fails
+      // Gracefully skip image block if data URL fails to parse
     }
   }
 
-  // 4. Detailed Findings Section (autoTable)
+  // ── 4. SECTION 03 / AI FINDINGS LEDGER ──
   if (findings.length > 0) {
-    doc.setTextColor(15, 23, 42);
-    doc.setFontSize(11);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Detailed Findings', 10, currentY);
+    if (currentY > pageHeight - 60) {
+      doc.addPage();
+      currentY = 18;
+    }
+
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...INK);
+    doc.text(imageDataUrl ? '03 / DIAGNOSTIC FINDINGS' : '02 / DIAGNOSTIC FINDINGS', margin, currentY);
 
     const tableRows = findings.map((item, i) => {
       const lk = item.condition;
@@ -163,92 +244,171 @@ export function generateDentSamPdfReport(options: PdfReportOptions): jsPDF {
         rec: item.suggestion || 'Consult Dentist',
       };
 
-      const confVal = typeof item.confidence === 'number'
-        ? `${(item.confidence * 100).toFixed(1)}%`
-        : item.confidence;
+      const confVal =
+        typeof item.confidence === 'number'
+          ? `${(item.confidence * 100).toFixed(1)}%`
+          : String(item.confidence);
 
-      const suggestion = item.suggestion || (
-        typeof item.confidence === 'number' && 'rec' in d && typeof d.rec === 'object'
+      const suggestion =
+        item.suggestion ||
+        (typeof item.confidence === 'number' && 'rec' in d && typeof d.rec === 'object'
           ? getRec(d as any, item.confidence)
-          : (typeof d.rec === 'string' ? d.rec : 'Consult Dentist')
-      );
+          : typeof d.rec === 'string'
+            ? d.rec
+            : 'Consult Dentist');
 
-      return [i + 1, lk, confVal, d.sev, suggestion];
+      return [String(i + 1).padStart(2, '0'), lk, confVal, d.sev, suggestion];
     });
 
     autoTable(doc, {
-      startY: currentY + 4,
-      head: [['#', 'Condition', 'Confidence', 'Severity', 'Suggestion']],
+      startY: currentY + 3,
+      head: [['#', 'CONDITION', 'CONF.', 'SEVERITY', 'RECOMMENDATION']],
       body: tableRows,
-      theme: 'striped',
-      headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold' },
-      styles: { fontSize: 9, cellPadding: 5, textColor: [71, 85, 105] },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      margin: { left: 10, right: 10 },
+      theme: 'grid',
+      headStyles: {
+        fillColor: INK,
+        textColor: BONE,
+        fontStyle: 'bold',
+        fontSize: 7.5,
+        cellPadding: 3.5,
+      },
+      styles: {
+        fontSize: 8.5,
+        cellPadding: 3.5,
+        textColor: INK,
+        fillColor: BONE,
+        lineColor: LINE,
+        lineWidth: 0.25,
+      },
+      alternateRowStyles: { fillColor: PAPER },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center', font: 'courier' },
+        2: { cellWidth: 18, font: 'courier', fontStyle: 'bold' },
+        3: { cellWidth: 26, font: 'courier' },
+      },
+      margin: { left: margin, right: margin },
     });
 
-    currentY = (doc as any).lastAutoTable?.finalY || (currentY + 40);
+    currentY = (doc as any).lastAutoTable?.finalY || currentY + 36;
+    currentY += 8;
   }
 
-  // 5. Treatment Plan Section (If present)
+  // ── 5. TREATMENT PLAN & COST QUOTATION LEDGER ──
   if (options.treatmentPlan && options.treatmentPlan.length > 0) {
-    currentY += 10;
-    doc.setTextColor(15, 23, 42);
-    doc.setFontSize(11);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Recommended AI Treatment Plan & Estimated Costs', 10, currentY);
+    if (currentY > pageHeight - 60) {
+      doc.addPage();
+      currentY = 18;
+    }
+
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...INK);
+    doc.text('TREATMENT PROCEDURES & INR QUOTATION', margin, currentY);
 
     const planRows = options.treatmentPlan.map((tp, i) => [
-      i + 1,
+      String(i + 1).padStart(2, '0'),
       tp.condition,
       tp.procedureName,
-      `Rs. ${tp.estCostMin.toLocaleString('en-IN')} - Rs. ${tp.estCostMax.toLocaleString('en-IN')}`
+      `Rs. ${tp.estCostMin.toLocaleString('en-IN')} - Rs. ${tp.estCostMax.toLocaleString('en-IN')}`,
     ]);
 
     const totalMin = options.treatmentPlan.reduce((acc, item) => acc + item.estCostMin, 0);
     const totalMax = options.treatmentPlan.reduce((acc, item) => acc + item.estCostMax, 0);
 
-    planRows.push(['', 'TOTAL ESTIMATED COST', '', `Rs. ${totalMin.toLocaleString('en-IN')} - Rs. ${totalMax.toLocaleString('en-IN')}`]);
-
     autoTable(doc, {
-      startY: currentY + 4,
-      head: [['#', 'Condition Target', 'Recommended Procedure', 'Est. Cost Range']],
+      startY: currentY + 3,
+      head: [['#', 'TARGET CONDITION', 'RECOMMENDED PROCEDURE', 'EST. COST RANGE (INR)']],
       body: planRows,
+      foot: [
+        [
+          '',
+          'TOTAL ESTIMATED COST',
+          '',
+          `Rs. ${totalMin.toLocaleString('en-IN')} - Rs. ${totalMax.toLocaleString('en-IN')}`,
+        ],
+      ],
       theme: 'grid',
-      headStyles: { fillColor: [6, 182, 212], textColor: 255, fontStyle: 'bold' },
-      styles: { fontSize: 9, cellPadding: 5, textColor: [15, 23, 42] },
-      alternateRowStyles: { fillColor: [240, 253, 250] },
-      margin: { left: 10, right: 10 },
+      headStyles: {
+        fillColor: INK,
+        textColor: BONE,
+        fontStyle: 'bold',
+        fontSize: 7.5,
+        cellPadding: 3.5,
+      },
+      footStyles: {
+        fillColor: INK,
+        textColor: WHITE,
+        fontStyle: 'bold',
+        fontSize: 8.5,
+        cellPadding: 3.5,
+      },
+      styles: {
+        fontSize: 8.5,
+        cellPadding: 3.5,
+        textColor: INK,
+        fillColor: BONE,
+        lineColor: LINE,
+        lineWidth: 0.25,
+      },
+      alternateRowStyles: { fillColor: PAPER },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center', font: 'courier' },
+        3: { cellWidth: 48, font: 'courier', halign: 'right' },
+      },
+      margin: { left: margin, right: margin },
     });
 
-    currentY = (doc as any).lastAutoTable?.finalY || (currentY + 40);
+    currentY = (doc as any).lastAutoTable?.finalY || currentY + 36;
+    currentY += 8;
   }
 
-  // 6. Doctor Notes (If present)
+  // ── 6. CLINICAL NOTES BLOCK (Warm Paper + Vermilion Accent Rule) ──
   if (doctorNotes) {
-    currentY += 10;
-    doc.setDrawColor(226, 232, 240);
-    doc.setFillColor(248, 250, 252);
-    doc.roundedRect(10, currentY, 190, 20, 3, 3, 'FD');
+    const wrapped = doc.splitTextToSize(doctorNotes, contentWidth - 12);
+    const blockHeight = Math.max(18, 10 + wrapped.length * 4.5);
 
-    doc.setTextColor(15, 23, 42);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.text("Doctor's Note / Remarks:", 16, currentY + 7);
+    if (currentY + blockHeight > pageHeight - 18) {
+      doc.addPage();
+      currentY = 18;
+    }
+
+    doc.setFillColor(...PAPER);
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.25);
+    doc.rect(margin, currentY, contentWidth, blockHeight, 'FD');
+
+    doc.setFillColor(...VERMILION);
+    doc.rect(margin, currentY, 1.4, blockHeight, 'F');
+
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...INK);
+    doc.text("CLINICIAN'S NOTE / REMARKS", margin + 5, currentY + 6);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(71, 85, 105);
-    doc.text(doctorNotes, 16, currentY + 14, { maxWidth: 178 });
+    doc.setFontSize(8.5);
+    doc.setTextColor(...MUTED);
+    doc.text(wrapped, margin + 5, currentY + 11.5);
   }
 
-  // 6. Footer (Page numbers)
+  // ── 7. EDITORIAL FOOTER ──
   const pageCount = (doc as any).internal.getNumberOfPages();
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
-    doc.setFontSize(8);
-    doc.setTextColor(148, 163, 184); // slate-400
-    doc.text(`Generated by DentSAM AI • Page ${i} of ${pageCount}`, 10, doc.internal.pageSize.getHeight() - 10);
+    doc.setDrawColor(...LINE);
+    doc.setLineWidth(0.2);
+    doc.line(margin, pageHeight - 13, pageWidth - margin, pageHeight - 13);
+
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...MUTED);
+    doc.text('DENTSAM · AI DENTAL RADIOGRAPH WORKSPACE', margin, pageHeight - 8);
+    doc.text(
+      `PAGE ${String(i).padStart(2, '0')} / ${String(pageCount).padStart(2, '0')}`,
+      pageWidth - margin,
+      pageHeight - 8,
+      { align: 'right' }
+    );
   }
 
   return doc;

@@ -114,13 +114,31 @@ const AI_MODELS = [
   { name: 'ReportGen', role: 'Clinical PDF Synthesis', status: 'Online' },
 ];
 
+const WS_CACHE_KEY = 'dentsam_ws_cache';
+
+function readWsCache(token: string | null): { patients?: PatientSummary[]; profile?: DoctorProfile } | null {
+  if (!token) return null;
+  try {
+    const raw = sessionStorage.getItem(WS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.tokenKey === token.slice(-16)) return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export default function MainFunctionalities() {
   const location = useLocation();
   const navigate = useNavigate();
+  const initialToken = localStorage.getItem('token') || sessionStorage.getItem('token');
+  const initialCache = readWsCache(initialToken);
+
   const [doctorName, setDoctorName] = useState('');
-  const [profile, setProfile] = useState<DoctorProfile | null>(null);
-  const [patients, setPatients] = useState<PatientSummary[]>([]);
-  const [patientsLoading, setPatientsLoading] = useState(true);
+  const [profile, setProfile] = useState<DoctorProfile | null>(initialCache?.profile ?? null);
+  const [patients, setPatients] = useState<PatientSummary[]>(initialCache?.patients ?? []);
+  const [patientsLoading, setPatientsLoading] = useState(!initialCache);
   const [clock, setClock] = useState(() =>
     new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   );
@@ -134,24 +152,49 @@ export default function MainFunctionalities() {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const token = params.get('token');
-    if (token) {
-      localStorage.setItem('token', token);
-      sessionStorage.setItem('token', token);
+    const paramToken = params.get('token');
+    if (paramToken) {
+      localStorage.setItem('token', paramToken);
+      sessionStorage.setItem('token', paramToken);
       window.history.replaceState({}, '', '/MainFunctions');
     }
+    const activeToken = paramToken || localStorage.getItem('token') || sessionStorage.getItem('token');
+    const cached = readWsCache(activeToken);
+    if (cached) {
+      if (cached.patients) setPatients(cached.patients);
+      if (cached.profile) setProfile(cached.profile);
+      setPatientsLoading(false);
+    } else {
+      setPatientsLoading(true);
+    }
+
     setDoctorName(getDoctorName());
 
-    setPatientsLoading(true);
     Promise.allSettled([api.get('/api/dentists/patients'), api.get('/api/dentists/profile')])
       .then(([patientsRes, profileRes]) => {
-        if (patientsRes.status === 'fulfilled' && Array.isArray(patientsRes.value.data)) {
-          setPatients(patientsRes.value.data);
-        } else {
-          setPatients([]);
-        }
-        if (profileRes.status === 'fulfilled' && profileRes.value.data) {
-          setProfile(profileRes.value.data);
+        const nextPatients =
+          patientsRes.status === 'fulfilled' && Array.isArray(patientsRes.value.data)
+            ? patientsRes.value.data
+            : cached?.patients ?? [];
+        const nextProfile =
+          profileRes.status === 'fulfilled' && profileRes.value.data
+            ? profileRes.value.data
+            : cached?.profile ?? null;
+
+        setPatients(nextPatients);
+        setProfile(nextProfile);
+
+        if (activeToken) {
+          try {
+            sessionStorage.setItem(
+              WS_CACHE_KEY,
+              JSON.stringify({
+                tokenKey: activeToken.slice(-16),
+                patients: nextPatients,
+                profile: nextProfile,
+              })
+            );
+          } catch { /* ignore storage quota */ }
         }
       })
       .finally(() => setPatientsLoading(false));

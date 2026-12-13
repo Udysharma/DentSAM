@@ -1,6 +1,5 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import { Toaster } from 'sonner';
 
 import { ThemeProvider, useTheme } from './context/ThemeContext';
@@ -15,43 +14,31 @@ import ProtectedRoute from './Components/ProtectedRoute';
 import ErrorBoundary from './Components/ErrorBoundary';
 import api from './lib/axiosInstance';
 
-// Route-level code splitting keeps jsPDF, html2canvas, and heavy canvases out of the initial bundle
-const ImageUpload = lazy(() => import('./Components/Upload x-ray'));
-const DisplayDetection = lazy(() => import('./Components/Display Detection'));
-const DoctorRegister = lazy(() => import('./Components/Doctor Register Form'));
-const PatientRegister = lazy(() => import('./Components/Add Patient Form'));
-const DoctorLogin = lazy(() => import('./Components/Doctor Login Form'));
-const MainFunctionalities = lazy(() => import('./Components/Main Functionalities'));
-const ViewPatient = lazy(() => import('./Components/View Patient'));
-const AboutUs = lazy(() => import('./Components/AboutUs'));
-const Feedback = lazy(() => import('./Components/Feedback'));
-const OTP = lazy(() => import('./Components/OTP'));
-const ViewXrays = lazy(() => import('./Components/Old X-Rays'));
-const ForgotPassword = lazy(() => import('./Components/ForgotPassword'));
-const MyPatients = lazy(() => import('./Components/MyPatients'));
-const Profile = lazy(() => import('./Components/Profile'));
-const CompareXrays = lazy(() => import('./Components/CompareXrays'));
-const CostAnalyzer = lazy(() => import('./Components/CostAnalyzer'));
+import ImageUpload from './Components/Upload x-ray';
+import DisplayDetection from './Components/Display Detection';
+import DoctorRegister from './Components/Doctor Register Form';
+import PatientRegister from './Components/Add Patient Form';
+import DoctorLogin from './Components/Doctor Login Form';
+import MainFunctionalities from './Components/Main Functionalities';
+import ViewPatient from './Components/View Patient';
+import AboutUs from './Components/AboutUs';
+import Feedback from './Components/Feedback';
+import OTP from './Components/OTP';
+import ViewXrays from './Components/Old X-Rays';
+import ForgotPassword from './Components/ForgotPassword';
+import MyPatients from './Components/MyPatients';
+import Profile from './Components/Profile';
+import CompareXrays from './Components/CompareXrays';
+import CostAnalyzer from './Components/CostAnalyzer';
 
 const EMAIL_SESSION_KEY = 'dentsam_pending_email';
 
-function RouteFallback() {
-  return (
-    <div
-      style={{
-        minHeight: '60svh',
-        display: 'grid',
-        placeItems: 'center',
-        fontFamily: 'var(--mono)',
-        fontSize: '11px',
-        letterSpacing: '0.08em',
-        textTransform: 'uppercase',
-        color: 'var(--muted)',
-      }}
-    >
-      Loading view…
-    </div>
-  );
+function ScrollToTopOnRoute() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pathname]);
+  return null;
 }
 
 function ScrollReadingProgress() {
@@ -88,33 +75,14 @@ function NavProgressBar() {
 
   useEffect(() => {
     setActive(true);
-    const t = setTimeout(() => setActive(false), 600);
+    const t = setTimeout(() => setActive(false), 220);
     return () => clearTimeout(t);
   }, [location.pathname]);
 
   return (
-    <div className="progress-bar-wrap" style={{ opacity: active ? 1 : 0, transition: 'opacity 0.3s ease' }}>
+    <div className="progress-bar-wrap" style={{ opacity: active ? 1 : 0, transition: 'opacity 0.18s ease' }}>
       {active && <div className="progress-bar-fill" />}
     </div>
-  );
-}
-
-function PageWrapper({ children }: { children: React.ReactNode }) {
-  const location = useLocation();
-  return (
-    <motion.div
-      key={location.pathname}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12 }}
-      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-      style={{ minHeight: '100%', display: 'flex', flexDirection: 'column' }}
-    >
-      <div style={{ flex: 1 }}>
-        <Suspense fallback={<RouteFallback />}>{children}</Suspense>
-      </div>
-      <SiteFooter />
-    </motion.div>
   );
 }
 
@@ -163,39 +131,39 @@ function OAuthTokenHandler() {
   return null;
 }
 
-function AnimatedRoutes({
+function AppRoutes({
   email,
   handleVerification,
 }: {
   email: string | null;
   handleVerification: (newEmail: string) => void;
 }) {
-  const location = useLocation();
   return (
-    <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
-        <Route path="/" element={<PageWrapper><Home /></PageWrapper>} />
-        <Route path="/Register" element={<PageWrapper><DoctorRegister setEmail={handleVerification} /></PageWrapper>} />
-        <Route path="/Login" element={<PageWrapper><DoctorLogin setEmail={handleVerification} /></PageWrapper>} />
-        <Route path="/MailVerification" element={<PageWrapper><OTP email={email} /></PageWrapper>} />
-        <Route path="/AboutUs" element={<PageWrapper><AboutUs /></PageWrapper>} />
-        <Route path="/ForgotPassword" element={<PageWrapper><ForgotPassword /></PageWrapper>} />
+    <>
+      <ScrollToTopOnRoute />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/Register" element={<DoctorRegister setEmail={handleVerification} />} />
+        <Route path="/Login" element={<DoctorLogin setEmail={handleVerification} />} />
+        <Route path="/MailVerification" element={<OTP email={email} />} />
+        <Route path="/AboutUs" element={<AboutUs />} />
+        <Route path="/ForgotPassword" element={<ForgotPassword />} />
 
-        <Route path="/MainFunctions" element={<PageWrapper><ProtectedRoute><MainFunctionalities /></ProtectedRoute></PageWrapper>} />
-        <Route path="/PatientRegister" element={<PageWrapper><ProtectedRoute><PatientRegister /></ProtectedRoute></PageWrapper>} />
-        <Route path="/ImageUpload" element={<PageWrapper><ProtectedRoute><ImageUpload /></ProtectedRoute></PageWrapper>} />
-        <Route path="/DisplayDetection" element={<PageWrapper><ProtectedRoute><DisplayDetection /></ProtectedRoute></PageWrapper>} />
-        <Route path="/ViewPatient" element={<PageWrapper><ProtectedRoute><ViewPatient /></ProtectedRoute></PageWrapper>} />
-        <Route path="/ViewOldXrays" element={<PageWrapper><ProtectedRoute><ViewXrays /></ProtectedRoute></PageWrapper>} />
-        <Route path="/MyPatients" element={<PageWrapper><ProtectedRoute><MyPatients /></ProtectedRoute></PageWrapper>} />
-        <Route path="/Profile" element={<PageWrapper><ProtectedRoute><Profile /></ProtectedRoute></PageWrapper>} />
-        <Route path="/CompareXrays" element={<PageWrapper><ProtectedRoute><CompareXrays /></ProtectedRoute></PageWrapper>} />
-        <Route path="/CostAnalyzer" element={<PageWrapper><ProtectedRoute><CostAnalyzer /></ProtectedRoute></PageWrapper>} />
-        <Route path="/Feedback" element={<PageWrapper><ProtectedRoute><Feedback /></ProtectedRoute></PageWrapper>} />
+        <Route path="/MainFunctions" element={<ProtectedRoute><MainFunctionalities /></ProtectedRoute>} />
+        <Route path="/PatientRegister" element={<ProtectedRoute><PatientRegister /></ProtectedRoute>} />
+        <Route path="/ImageUpload" element={<ProtectedRoute><ImageUpload /></ProtectedRoute>} />
+        <Route path="/DisplayDetection" element={<ProtectedRoute><DisplayDetection /></ProtectedRoute>} />
+        <Route path="/ViewPatient" element={<ProtectedRoute><ViewPatient /></ProtectedRoute>} />
+        <Route path="/ViewOldXrays" element={<ProtectedRoute><ViewXrays /></ProtectedRoute>} />
+        <Route path="/MyPatients" element={<ProtectedRoute><MyPatients /></ProtectedRoute>} />
+        <Route path="/Profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+        <Route path="/CompareXrays" element={<ProtectedRoute><CompareXrays /></ProtectedRoute>} />
+        <Route path="/CostAnalyzer" element={<ProtectedRoute><CostAnalyzer /></ProtectedRoute>} />
+        <Route path="/Feedback" element={<ProtectedRoute><Feedback /></ProtectedRoute>} />
 
-        <Route path="*" element={<PageWrapper><Home /></PageWrapper>} />
+        <Route path="*" element={<Home />} />
       </Routes>
-    </AnimatePresence>
+    </>
   );
 }
 
@@ -243,8 +211,11 @@ function App() {
                 ↑
               </button>
               <ThemedToaster />
-              <main id="main">
-                <AnimatedRoutes email={email} handleVerification={handleVerification} />
+              <main id="main" style={{ minHeight: 'calc(100svh - var(--header-height))', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ flex: 1 }}>
+                  <AppRoutes email={email} handleVerification={handleVerification} />
+                </div>
+                <SiteFooter />
               </main>
             </div>
           </ErrorBoundary>
