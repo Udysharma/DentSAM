@@ -12,7 +12,7 @@ import { generateUserName } from '../helpers/generateUserName';
 import { calculateAge } from '../helpers/calculateAge';
 import Feedback, { IFeedback } from '../models/feedback';
 import XRay, { IXRay } from '../models/xray';
-import { uploadToCloudinary } from '../helpers/uploadImage';
+import { uploadToCloudinary, deleteFromCloudinary } from '../helpers/uploadImage';
 
 // Allowed fields for patient update — prevents mass-assignment of _id, __v, etc.
 const PATIENT_UPDATE_WHITELIST = [
@@ -270,12 +270,38 @@ export const addPatientXray = asyncHandler(async (req: Request, res: Response) =
         console.error('❌ Error calling AI model:', error?.message);
     }
 
+    let taggedTeeth: string[] = [];
+    if (req.body?.taggedTeeth) {
+        try {
+            const parsed = typeof req.body.taggedTeeth === 'string'
+                ? JSON.parse(req.body.taggedTeeth)
+                : req.body.taggedTeeth;
+            if (Array.isArray(parsed)) {
+                taggedTeeth = parsed.map((t: unknown) => String(t)).slice(0, 32);
+            }
+        } catch { /* ignore malformed metadata */ }
+    }
+
+    let treatmentPlan: unknown[] | undefined = undefined;
+    if (req.body?.treatmentPlan) {
+        try {
+            const parsed = typeof req.body.treatmentPlan === 'string'
+                ? JSON.parse(req.body.treatmentPlan)
+                : req.body.treatmentPlan;
+            if (Array.isArray(parsed)) {
+                treatmentPlan = parsed;
+            }
+        } catch { /* ignore malformed metadata */ }
+    }
+
     const xray: IXRay = await XRay.create({
         imageUrl,
         reportPdfUrl: reportPdfUrl || undefined,
         patientId: patient._id,
         dentistId,
         detectionResult,
+        taggedTeeth,
+        treatmentPlan,
     });
 
     patient.xRays.push({ xrayId: xray._id });
@@ -333,6 +359,37 @@ export const addDetectionComment = asyncHandler(async (req: Request, res: Respon
     res.json(xray);
 });
 
+// ================= UPDATE X-RAY DETAILS (Notes / Tagged Teeth / Cost Plan) =================
+export const updateXrayDetails = asyncHandler(async (req: Request, res: Response) => {
+    const dentistId = req.dentistId;
+    const { xrayId } = req.params;
+    const { detectionComment, taggedTeeth, treatmentPlan } = req.body;
+
+    const xray: IXRay | null = await XRay.findById(xrayId);
+    if (!xray) {
+        res.status(404).json({ error: 'X-ray not found!' });
+        return;
+    }
+
+    if (xray.dentistId?.toString() !== dentistId) {
+        res.status(403).json({ error: 'Access denied: you do not own this X-ray.' });
+        return;
+    }
+
+    if (typeof detectionComment === 'string') {
+        xray.detectionComment = detectionComment;
+    }
+    if (Array.isArray(taggedTeeth)) {
+        xray.taggedTeeth = taggedTeeth.map((t) => String(t)).slice(0, 32);
+    }
+    if (Array.isArray(treatmentPlan)) {
+        xray.treatmentPlan = treatmentPlan;
+    }
+
+    await xray.save();
+    res.json(xray);
+});
+
 // ================= GET ALL PATIENTS =================
 export const getPatients = asyncHandler(async (req: Request, res: Response) => {
     const dentistId = req.dentistId;
@@ -351,7 +408,21 @@ export const getPatients = asyncHandler(async (req: Request, res: Response) => {
         dentistId, // ensures only this dentist's patients are returned
     });
 
-    res.json(patients);
+    const xrayCounts = await XRay.aggregate([
+        { $match: { patientId: { $in: patientIds }, dentistId: dentist._id } },
+        { $group: { _id: '$patientId', count: { $sum: 1 } } },
+    ]);
+    const countMap = new Map<string, number>();
+    for (const row of xrayCounts) {
+        countMap.set(String(row._id), row.count);
+    }
+
+    const enriched = patients.map((p) => ({
+        ...p.toObject(),
+        xrayCount: countMap.get(String(p._id)) ?? p.xRays?.length ?? 0,
+    }));
+
+    res.json(enriched);
 });
 
 // ================= DELETE PATIENT =================
@@ -375,6 +446,14 @@ export const deletePatient = asyncHandler(async (req: Request, res: Response) =>
     }
 
     const patientId = dentist.patients[patientIndex].patientId;
+
+    const patientXrays = await XRay.find({ patientId });
+    await Promise.allSettled(
+        patientXrays.flatMap((x) => [
+            deleteFromCloudinary(x.imageUrl),
+            deleteFromCloudinary(x.reportPdfUrl),
+        ])
+    );
 
     // Delete all x-rays belonging to this patient
     await XRay.deleteMany({ patientId });
@@ -412,6 +491,11 @@ export const deleteXray = asyncHandler(async (req: Request, res: Response) => {
     );
 
     // (Optional) Implement Cloudinary deletion here if required.
+
+    await Promise.allSettled([
+        deleteFromCloudinary(xray.imageUrl),
+        deleteFromCloudinary(xray.reportPdfUrl),
+    ]);
 
     await XRay.findByIdAndDelete(xrayId);
 

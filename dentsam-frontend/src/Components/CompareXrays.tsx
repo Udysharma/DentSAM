@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
 
@@ -22,8 +22,9 @@ interface PatientRef {
 export default function CompareXrays() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const prefillClinicId = (location.state as any)?.clinicId || '';
+  const prefillClinicId = searchParams.get('clinicId') || (location.state as any)?.clinicId || '';
 
   const [patients, setPatients] = useState<PatientRef[]>([]);
   const [selectedClinicId, setSelectedClinicId] = useState<string>(String(prefillClinicId));
@@ -36,6 +37,11 @@ export default function CompareXrays() {
 
   const [sliderPos, setSliderPos] = useState<number>(50);
   const [viewMode, setViewMode] = useState<'split' | 'sideBySide'>('split');
+  const [zoom, setZoom] = useState<number>(1);
+  const [contrast, setContrast] = useState<number>(100);
+  const [invertPolarity, setInvertPolarity] = useState<boolean>(false);
+  const [offsetX, setOffsetX] = useState<number>(0);
+  const [offsetY, setOffsetY] = useState<number>(0);
   const isDragging = useRef<boolean>(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -46,8 +52,10 @@ export default function CompareXrays() {
 
   useEffect(() => {
     if (selectedClinicId) {
+      setSearchParams({ clinicId: selectedClinicId }, { replace: true });
       fetchXrays(selectedClinicId);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedClinicId]);
 
   const fetchPatients = async () => {
@@ -252,7 +260,11 @@ export default function CompareXrays() {
             <button
               type="button"
               className="ed-btn"
-              onClick={() => navigate('/ImageUpload', { state: { clinicId: selectedClinicId } })}
+              onClick={() =>
+                navigate(`/ImageUpload?clinicId=${selectedClinicId}`, {
+                  state: { clinicId: selectedClinicId },
+                })
+              }
             >
               <span>Upload Another Scan</span>
               <span aria-hidden="true">↗</span>
@@ -260,6 +272,91 @@ export default function CompareXrays() {
           </div>
         ) : (
           <>
+            {/* Diagnostic Alignment & Enhancement Bar */}
+            <div
+              className="ed-card"
+              style={{
+                marginBottom: '16px',
+                padding: '14px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '18px',
+                fontFamily: 'var(--mono)',
+                fontSize: '10px',
+                textTransform: 'uppercase',
+              }}
+            >
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span>Zoom {Math.round(zoom * 100)}%</span>
+                <input
+                  type="range"
+                  min={1}
+                  max={2.5}
+                  step={0.1}
+                  value={zoom}
+                  onChange={(e) => setZoom(Number(e.target.value))}
+                  style={{ width: '90px', accentColor: 'var(--red)' }}
+                />
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span>Contrast {contrast}%</span>
+                <input
+                  type="range"
+                  min={70}
+                  max={180}
+                  step={5}
+                  value={contrast}
+                  onChange={(e) => setContrast(Number(e.target.value))}
+                  style={{ width: '90px', accentColor: 'var(--red)' }}
+                />
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span>Scan B X {offsetX > 0 ? `+${offsetX}` : offsetX}px</span>
+                <input
+                  type="range"
+                  min={-40}
+                  max={40}
+                  step={1}
+                  value={offsetX}
+                  onChange={(e) => setOffsetX(Number(e.target.value))}
+                  style={{ width: '80px', accentColor: 'var(--red)' }}
+                />
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span>Scan B Y {offsetY > 0 ? `+${offsetY}` : offsetY}px</span>
+                <input
+                  type="range"
+                  min={-40}
+                  max={40}
+                  step={1}
+                  value={offsetY}
+                  onChange={(e) => setOffsetY(Number(e.target.value))}
+                  style={{ width: '80px', accentColor: 'var(--red)' }}
+                />
+              </label>
+              <button
+                type="button"
+                className={`ed-btn ed-btn--sm ${invertPolarity ? '' : 'ed-btn--ghost'}`}
+                onClick={() => setInvertPolarity((v) => !v)}
+              >
+                {invertPolarity ? 'Invert: ON' : 'Invert'}
+              </button>
+              <button
+                type="button"
+                className="ed-btn ed-btn--ghost ed-btn--sm"
+                onClick={() => {
+                  setZoom(1);
+                  setContrast(100);
+                  setInvertPolarity(false);
+                  setOffsetX(0);
+                  setOffsetY(0);
+                }}
+              >
+                Reset
+              </button>
+            </div>
+
             {viewMode === 'split' ? (
               <div
                 ref={containerRef}
@@ -283,7 +380,15 @@ export default function CompareXrays() {
                 <img
                   src={xrayB?.imageUrl}
                   alt="Scan B After"
-                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'contain',
+                    transform: `translate(${offsetX}px, ${offsetY}px) scale(${zoom})`,
+                    filter: `contrast(${contrast}%) invert(${invertPolarity ? 100 : 0}%)`,
+                  }}
                 />
 
                 <div
@@ -306,6 +411,8 @@ export default function CompareXrays() {
                       width: containerRef.current ? `${containerRef.current.clientWidth}px` : '100%',
                       height: '100%',
                       objectFit: 'contain',
+                      transform: `scale(${zoom})`,
+                      filter: `contrast(${contrast}%) invert(${invertPolarity ? 100 : 0}%)`,
                     }}
                   />
                 </div>
@@ -379,21 +486,37 @@ export default function CompareXrays() {
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '24px' }}>
-                <div className="ed-card">
+                <div className="ed-card" style={{ overflow: 'hidden' }}>
                   <p className="section-number" style={{ color: 'var(--red)' }}>Scan A · Before</p>
-                  <img
-                    src={xrayA?.imageUrl}
-                    alt="Scan A"
-                    style={{ width: '100%', height: '340px', objectFit: 'contain', background: '#090908' }}
-                  />
+                  <div style={{ overflow: 'hidden', background: '#090908' }}>
+                    <img
+                      src={xrayA?.imageUrl}
+                      alt="Scan A"
+                      style={{
+                        width: '100%',
+                        height: '340px',
+                        objectFit: 'contain',
+                        transform: `scale(${zoom})`,
+                        filter: `contrast(${contrast}%) invert(${invertPolarity ? 100 : 0}%)`,
+                      }}
+                    />
+                  </div>
                 </div>
-                <div className="ed-card">
+                <div className="ed-card" style={{ overflow: 'hidden' }}>
                   <p className="section-number" style={{ color: 'var(--green)' }}>Scan B · After</p>
-                  <img
-                    src={xrayB?.imageUrl}
-                    alt="Scan B"
-                    style={{ width: '100%', height: '340px', objectFit: 'contain', background: '#090908' }}
-                  />
+                  <div style={{ overflow: 'hidden', background: '#090908' }}>
+                    <img
+                      src={xrayB?.imageUrl}
+                      alt="Scan B"
+                      style={{
+                        width: '100%',
+                        height: '340px',
+                        objectFit: 'contain',
+                        transform: `translate(${offsetX}px, ${offsetY}px) scale(${zoom})`,
+                        filter: `contrast(${contrast}%) invert(${invertPolarity ? 100 : 0}%)`,
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
             )}

@@ -12,6 +12,7 @@ import {
     addPatientXray,
     getPatientXrays,
     addDetectionComment,
+    updateXrayDetails,
     deleteXray,
     getDentistProfile,
     updateDentistProfile,
@@ -69,8 +70,9 @@ router.post(
 router.get('/patients/:patientClinicId/xrays',   validateToken, getPatientXrays);
 router.delete('/xrays/:xrayId',                  validateToken, deleteXray);
 
-// Detection comment
+// Detection comment & clinical plan sync
 router.post('/xrays/:xrayId/comments',           validateToken, addDetectionComment);
+router.patch('/xrays/:xrayId',                   validateToken, updateXrayDetails);
 
 // ── Multer error handler ──────────────────────────────────────────────────────
 // Multer errors have a specific shape; map them to descriptive HTTP responses

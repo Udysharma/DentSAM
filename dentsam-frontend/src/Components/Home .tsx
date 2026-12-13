@@ -5,8 +5,8 @@ import WebGLField from './WebGLField';
 import SampleOpgDemo from './SampleOpgDemo';
 import { CLASS_DATA } from '../config/constants';
 import { apiUrl } from '../config/api';
-import imgRadar from '../assets/1.png';
-import imgSignal from '../assets/2.png';
+import imgRadar from '../assets/1.jpg';
+import imgSignal from '../assets/2.jpg';
 
 interface CapabilityItem {
   index: string;

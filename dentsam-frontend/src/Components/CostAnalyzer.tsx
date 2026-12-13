@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
 import { generateTreatmentPlanFromDetections, TreatmentProcedure } from '../config/treatmentPlanHelper';
-import { generateDentSamPdfReport } from '../utils/pdfGenerator';
 
 interface PatientRef {
   patientId: string;
@@ -14,12 +13,15 @@ interface PatientRef {
 export default function CostAnalyzer() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const prefillClinicId = (location.state as any)?.clinicId || '';
+  const prefillClinicId = searchParams.get('clinicId') || (location.state as any)?.clinicId || '';
 
   const [patients, setPatients] = useState<PatientRef[]>([]);
   const [selectedClinicId, setSelectedClinicId] = useState<string>(String(prefillClinicId));
   const [patientDetails, setPatientDetails] = useState<any>(null);
+  const [latestXrayId, setLatestXrayId] = useState<string | null>(null);
+  const [latestTaggedTeeth, setLatestTaggedTeeth] = useState<string[]>([]);
   const [procedures, setProcedures] = useState<TreatmentProcedure[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
 
@@ -27,6 +29,7 @@ export default function CostAnalyzer() {
   const [insuranceCoverage, setInsuranceCoverage] = useState<number>(0);
   const [loadingPatients, setLoadingPatients] = useState(false);
   const [loadingPatientData, setLoadingPatientData] = useState(false);
+  const [savingPlan, setSavingPlan] = useState(false);
 
   useEffect(() => {
     fetchPatients();
@@ -35,6 +38,7 @@ export default function CostAnalyzer() {
 
   useEffect(() => {
     if (selectedClinicId) {
+      setSearchParams({ clinicId: selectedClinicId }, { replace: true });
       fetchPatientAndXrays(selectedClinicId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -89,6 +93,8 @@ export default function CostAnalyzer() {
 
   const fetchPatientAndXrays = async (cid: string) => {
     setLoadingPatientData(true);
+    setLatestXrayId(null);
+    setLatestTaggedTeeth([]);
     try {
       const pRes = await api.get(`/api/dentists/patients/${cid}`);
       setPatientDetails(pRes.data);
@@ -96,7 +102,11 @@ export default function CostAnalyzer() {
       const xRes = await api.get(`/api/dentists/patients/${cid}/xrays`);
       if (Array.isArray(xRes.data) && xRes.data.length > 0) {
         const latestXray = xRes.data[xRes.data.length - 1];
-        if (latestXray.detectionResult && latestXray.detectionResult.length > 0) {
+        setLatestXrayId(latestXray._id || null);
+        setLatestTaggedTeeth(Array.isArray(latestXray.taggedTeeth) ? latestXray.taggedTeeth : []);
+        if (Array.isArray(latestXray.treatmentPlan) && latestXray.treatmentPlan.length > 0) {
+          setProcedures(latestXray.treatmentPlan);
+        } else if (latestXray.detectionResult && latestXray.detectionResult.length > 0) {
           setProcedures(generateTreatmentPlanFromDetections(latestXray.detectionResult));
         } else {
           setProcedures(generateDefaultProcedures());
@@ -109,6 +119,24 @@ export default function CostAnalyzer() {
       setProcedures(generateDefaultProcedures());
     } finally {
       setLoadingPatientData(false);
+    }
+  };
+
+  const handleSavePlanToRecord = async () => {
+    if (!latestXrayId) {
+      toast.error('No saved X-ray scan found for this patient to attach the plan.');
+      return;
+    }
+    setSavingPlan(true);
+    try {
+      await api.patch(`/api/dentists/xrays/${latestXrayId}`, {
+        treatmentPlan: procedures,
+      });
+      toast.success('Treatment plan synced to patient record.');
+    } catch {
+      toast.error('Failed to save treatment plan.');
+    } finally {
+      setSavingPlan(false);
     }
   };
 
@@ -135,11 +163,12 @@ export default function CostAnalyzer() {
   const finalMinTotal = Math.max(0, rawMinTotal - discountAmountMin - insuranceCoverage);
   const finalMaxTotal = Math.max(0, rawMaxTotal - discountAmountMax - insuranceCoverage);
 
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
     const fullName = patientDetails
       ? [patientDetails.firstName, patientDetails.lastName].filter(Boolean).join(' ')
       : 'Patient';
 
+    const { generateDentSamPdfReport } = await import('../utils/pdfGenerator');
     const doc = generateDentSamPdfReport({
       title: 'Treatment Cost Quotation',
       patientInfo: {
@@ -151,6 +180,7 @@ export default function CostAnalyzer() {
         email: patientDetails?.email,
         scanDate: new Date().toLocaleDateString(),
       },
+      taggedTeeth: latestTaggedTeeth,
       treatmentPlan: procedures
         .filter((p) => p.selected)
         .map((p) => ({
@@ -422,10 +452,23 @@ export default function CostAnalyzer() {
                 </div>
               </div>
 
-              <button type="button" className="ed-btn" style={{ width: '100%' }} onClick={handleExportPDF}>
-                <span>Export Cost Quotation PDF</span>
-                <span aria-hidden="true">↓</span>
-              </button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <button type="button" className="ed-btn" style={{ width: '100%' }} onClick={handleExportPDF}>
+                  <span>Export Cost Quotation PDF</span>
+                  <span aria-hidden="true">↓</span>
+                </button>
+                {latestXrayId && (
+                  <button
+                    type="button"
+                    className="ed-btn ed-btn--ghost"
+                    style={{ width: '100%' }}
+                    onClick={handleSavePlanToRecord}
+                    disabled={savingPlan}
+                  >
+                    <span>{savingPlan ? 'Syncing Plan…' : 'Save Plan to Patient Record'}</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         )}

@@ -1,11 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import axios from 'axios';
 import { useForm } from 'react-hook-form';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { apiUrl, aiUrl } from '../config/api';
+import api from '../lib/axiosInstance';
+import { aiUrl } from '../config/api';
 import { CLASS_DATA, getRec } from '../config/constants';
-import { generateDentSamPdfReport } from '../utils/pdfGenerator';
 import { generateTreatmentPlanFromDetections, TreatmentProcedure } from '../config/treatmentPlanHelper';
 import Odontogram from './Odontogram';
 
@@ -28,14 +27,20 @@ interface PatientData {
 
 function ImageUpload() {
   const location = useLocation();
-  const prefilledClinicId: string = String((location.state as any)?.clinicId || '');
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const prefilledClinicId: string = String(
+    searchParams.get('clinicId') || (location.state as any)?.clinicId || ''
+  );
 
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
     setValue,
   } = useForm();
+  const watchedClinicId = watch('clinicId');
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
@@ -43,11 +48,13 @@ function ImageUpload() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const view = useRef({ scale: 1, pX: 0, pY: 0, hoveredIndex: -1 });
+  const touchState = useRef<{ dist: number; lastX: number; lastY: number }>({ dist: 0, lastX: 0, lastY: 0 });
 
   const [hasImage, setHasImage] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [boxes, setBoxes] = useState<Detection[]>([]);
   const [activeFilters, setActiveFilters] = useState<{ [k: string]: boolean }>({});
+  const [minConf, setMinConf] = useState<number>(0.25);
   const [viewMode, setViewMode] = useState<'box' | 'mask' | 'combined'>('combined');
   const [showAnnotations, setShowAnnotations] = useState(true);
   const [contrast, setContrast] = useState(100);
@@ -59,6 +66,10 @@ function ImageUpload() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
+
+  const [clinicPatients, setClinicPatients] = useState<PatientData[]>([]);
+  const [patientQuery, setPatientQuery] = useState('');
+  const [patientPickerOpen, setPatientPickerOpen] = useState(false);
 
   const [patientName, setPatientName] = useState('');
   const [patientDob, setPatientDob] = useState('');
@@ -138,12 +149,8 @@ function ImageUpload() {
     }
     setFetchingPatient(true);
     setPatientStatus('idle');
-    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-    const authToken = token?.startsWith('Bearer ') ? token : `Bearer ${token}`;
     try {
-      const res = await axios.get<PatientData>(apiUrl(`/api/dentists/patients/${clinicId}`), {
-        headers: { authorization: authToken },
-      });
+      const res = await api.get<PatientData>(`/api/dentists/patients/${clinicId}`);
       const d = res.data;
       setPatientName([d.firstName, d.middleName, d.lastName].filter(Boolean).join(' ') || '');
       setPatientDob(d.birthDate ? d.birthDate.split('T')[0] : '');
@@ -166,12 +173,31 @@ function ImageUpload() {
   const handleClinicIdBlur = (e: React.FocusEvent<HTMLInputElement>) => fetchPatientDetails(e.target.value);
 
   useEffect(() => {
+    api
+      .get<PatientData[]>('/api/dentists/patients')
+      .then((res) => {
+        if (Array.isArray(res.data)) setClinicPatients(res.data);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (prefilledClinicId) {
       setValue('clinicId', prefilledClinicId);
       fetchPatientDetails(prefilledClinicId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!hasImage || saved) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasImage, saved]);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -189,7 +215,7 @@ function ImageUpload() {
     if (showAnnotations && boxes.length > 0) {
       boxes.forEach((item, i) => {
         const labelKey = typeof item.label === 'number' ? Object.keys(CLASS_DATA)[item.label] : item.label;
-        if (!activeFilters[labelKey]) return;
+        if (!activeFilters[labelKey] || item.conf < minConf) return;
         const [x1, y1, x2, y2] = item.box;
         const mask = item.mask;
         const data = CLASS_DATA[labelKey] || { color: '#ff3126' };
@@ -225,7 +251,7 @@ function ImageUpload() {
         ctx.restore();
       });
     }
-  }, [boxes, activeFilters, viewMode, showAnnotations, contrast, brightness, invert]);
+  }, [boxes, activeFilters, minConf, viewMode, showAnnotations, contrast, brightness, invert]);
 
   useEffect(() => {
     draw();
@@ -307,7 +333,7 @@ function ImageUpload() {
     for (let i = boxes.length - 1; i >= 0; i--) {
       const item = boxes[i];
       const labelKey = typeof item.label === 'number' ? Object.keys(CLASS_DATA)[item.label] : item.label;
-      if (!activeFilters[labelKey] || !showAnnotations) continue;
+      if (!activeFilters[labelKey] || !showAnnotations || item.conf < minConf) continue;
       const [bx1, by1, bx2, by2] = item.box;
       if (x >= bx1 && x <= bx2 && y >= by1 && y <= by2) {
         found = i;
@@ -319,6 +345,45 @@ function ImageUpload() {
       if (canvasRef.current) canvasRef.current.style.cursor = found !== -1 ? 'pointer' : 'crosshair';
       draw();
     }
+  };
+
+  const onViewportTouchStart = (e: React.TouchEvent) => {
+    if (!imageRef.current) return;
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      touchState.current.dist = Math.hypot(dx, dy);
+    } else if (e.touches.length === 1) {
+      touchState.current.lastX = e.touches[0].clientX;
+      touchState.current.lastY = e.touches[0].clientY;
+    }
+  };
+
+  const onViewportTouchMove = (e: React.TouchEvent) => {
+    if (!imageRef.current) return;
+    if (e.touches.length === 2 && touchState.current.dist > 0) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const newDist = Math.hypot(dx, dy);
+      const ratio = newDist / touchState.current.dist;
+      const nextScale = Math.max(0.15, Math.min(5, view.current.scale * ratio));
+      view.current.scale = nextScale;
+      touchState.current.dist = newDist;
+      updateTransform();
+    } else if (e.touches.length === 1) {
+      const dx = e.touches[0].clientX - touchState.current.lastX;
+      const dy = e.touches[0].clientY - touchState.current.lastY;
+      touchState.current.lastX = e.touches[0].clientX;
+      touchState.current.lastY = e.touches[0].clientY;
+      view.current.pX += dx;
+      view.current.pY += dy;
+      updateTransform();
+    }
+  };
+
+  const onViewportWheel = (e: React.WheelEvent) => {
+    if (!imageRef.current) return;
+    adjustZoom(e.deltaY < 0 ? 0.1 : -0.1);
   };
 
   const onViewportClick = () => {
@@ -397,17 +462,18 @@ function ImageUpload() {
   };
   const toggleFilter = (lbl: string) => setActiveFilters((prev) => ({ ...prev, [lbl]: !prev[lbl] }));
 
+  const visibleBoxes = boxes.filter((i) => i.conf >= minConf);
   const findingsCounts: { [k: string]: number } = {};
-  boxes.forEach((i) => {
+  visibleBoxes.forEach((i) => {
     const lk = typeof i.label === 'number' ? Object.keys(CLASS_DATA)[i.label] : i.label;
     findingsCounts[lk] = (findingsCounts[lk] || 0) + 1;
   });
 
-  const generatePdfDoc = () => {
+  const generatePdfDoc = async () => {
     const pName = patientName || 'Anonymous';
     const imgData = canvasRef.current ? canvasRef.current.toDataURL('image/jpeg', 0.95) : undefined;
 
-    const formattedFindings = boxes.map((item) => {
+    const formattedFindings = visibleBoxes.map((item) => {
       const lk = typeof item.label === 'number' ? Object.keys(CLASS_DATA)[item.label] : item.label;
       const d = CLASS_DATA[lk] || { sev: 'Unknown', rec: { high: 'Consult Dentist', medium: 'Consult Dentist', low: 'Consult Dentist' } };
       return {
@@ -418,13 +484,14 @@ function ImageUpload() {
       };
     });
 
+    const { generateDentSamPdfReport } = await import('../utils/pdfGenerator');
     const doc = generateDentSamPdfReport({
       title: 'AI Diagnostic Report',
       patientInfo: {
         name: pName,
         age: patientAge,
         sex: patientSex,
-        totalFindings: boxes.length,
+        totalFindings: visibleBoxes.length,
       },
       imageDataUrl: imgData,
       findings: formattedFindings,
@@ -442,12 +509,12 @@ function ImageUpload() {
     return { doc, pName };
   };
 
-  const downloadReport = () => {
+  const downloadReport = async () => {
     if (!imageRef.current) {
       toast.error('No image to report');
       return;
     }
-    const { doc, pName } = generatePdfDoc();
+    const { doc, pName } = await generatePdfDoc();
     doc.save(`${pName.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_Diagnosis.pdf`);
     toast.success('PDF report downloaded.');
   };
@@ -463,9 +530,6 @@ function ImageUpload() {
     }
     setSaving(true);
     setSaved(false);
-    const baseURL = apiUrl(`/api/dentists/patients/${data.clinicId}/xrays`);
-    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-    const authToken = token?.startsWith('Bearer ') ? token : `Bearer ${token}`;
 
     try {
       const imgData = canvasRef.current!.toDataURL('image/jpeg', 0.9);
@@ -476,13 +540,19 @@ function ImageUpload() {
         return;
       }
       const file = new File([blob], 'xray.jpg', { type: blob.type || 'image/jpeg' });
-      const { doc } = generatePdfDoc();
+      const { doc } = await generatePdfDoc();
       const pdfFile = new File([doc.output('blob')], 'report.pdf', { type: 'application/pdf' });
       const formData = new FormData();
       formData.append('xray', file);
       formData.append('reportPdf', pdfFile);
       formData.append('xrayDate', data.xrayDate || new Date().toISOString().split('T')[0]);
-      await axios.post(baseURL, formData, { headers: { Authorization: authToken } });
+      if (taggedTeeth.length > 0) {
+        formData.append('taggedTeeth', JSON.stringify(taggedTeeth));
+      }
+      if (treatmentPlan.length > 0) {
+        formData.append('treatmentPlan', JSON.stringify(treatmentPlan));
+      }
+      await api.post(`/api/dentists/patients/${data.clinicId}/xrays`, formData);
       setSaved(true);
       toast.success('X-ray and PDF report saved to patient record.');
     } catch (err: any) {
@@ -653,6 +723,9 @@ function ImageUpload() {
               onDragLeave={onDragLeave}
               onDrop={onDrop}
               onMouseMove={onViewportMouseMove}
+              onTouchStart={onViewportTouchStart}
+              onTouchMove={onViewportTouchMove}
+              onWheel={onViewportWheel}
               onClick={hasImage ? onViewportClick : undefined}
             >
               <input
@@ -714,6 +787,81 @@ function ImageUpload() {
             <div className="studio-panel">
               <p className="section-number" style={{ marginBottom: '14px' }}>01 / Patient Record</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '18px' }}>
+                {clinicPatients.length > 0 && (
+                  <div style={{ position: 'relative' }}>
+                    <label className="ed-label" htmlFor="up-patientSearch">Quick Pick Patient</label>
+                    <input
+                      id="up-patientSearch"
+                      type="text"
+                      className="ed-input"
+                      placeholder="Search by name or Clinic ID…"
+                      value={patientQuery}
+                      onFocus={() => setPatientPickerOpen(true)}
+                      onBlur={() => setTimeout(() => setPatientPickerOpen(false), 160)}
+                      onChange={(e) => {
+                        setPatientQuery(e.target.value);
+                        setPatientPickerOpen(true);
+                      }}
+                    />
+                    {patientPickerOpen && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          top: '100%',
+                          zIndex: 20,
+                          maxHeight: '190px',
+                          overflowY: 'auto',
+                          border: '1px solid var(--ink)',
+                          background: 'var(--paper)',
+                        }}
+                      >
+                        {clinicPatients
+                          .filter((p) => {
+                            const q = patientQuery.trim().toLowerCase();
+                            if (!q) return true;
+                            const name = `${p.firstName || ''} ${p.lastName || ''}`.toLowerCase();
+                            return name.includes(q) || String(p.clinicId || '').includes(q);
+                          })
+                          .slice(0, 6)
+                          .map((p) => (
+                            <button
+                              key={String(p.clinicId)}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                const cid = String(p.clinicId || '');
+                                setValue('clinicId', cid);
+                                setPatientQuery(`${p.firstName || ''} ${p.lastName || ''} (#${cid})`.trim());
+                                setPatientPickerOpen(false);
+                                fetchPatientDetails(cid);
+                              }}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                width: '100%',
+                                textAlign: 'left',
+                                padding: '8px 10px',
+                                border: 0,
+                                borderBottom: '1px solid var(--line)',
+                                background: 'transparent',
+                                color: 'inherit',
+                                cursor: 'pointer',
+                                fontSize: '12px',
+                              }}
+                            >
+                              <strong>{p.firstName} {p.lastName}</strong>
+                              <span style={{ fontFamily: 'var(--mono)', fontSize: '10px', color: 'var(--muted)' }}>
+                                #{p.clinicId}
+                              </span>
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <label className="ed-label" htmlFor="up-clinicId">
                     <span>Clinic ID</span>
@@ -757,6 +905,21 @@ function ImageUpload() {
                 <span>{saving ? 'Saving to Cloud…' : saved ? 'Saved to Record ✓' : 'Save to Patient Record'}</span>
                 <span aria-hidden="true">↗</span>
               </button>
+              {saved && watchedClinicId && (
+                <button
+                  type="button"
+                  className="ed-btn ed-btn--ghost ed-btn--sm"
+                  style={{ width: '100%', marginTop: '8px' }}
+                  onClick={() =>
+                    navigate(`/CostAnalyzer?clinicId=${watchedClinicId}`, {
+                      state: { clinicId: watchedClinicId },
+                    })
+                  }
+                >
+                  <span>Open Cost Quote</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              )}
             </div>
 
             {hasImage && (
@@ -863,7 +1026,7 @@ function ImageUpload() {
                 </div>
 
                 {/* 03 / Findings */}
-                {Object.keys(findingsCounts).length > 0 && (
+                {boxes.length > 0 && (
                   <div className="studio-panel">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                       <p className="section-number" style={{ margin: 0 }}>03 / Detections</p>
@@ -884,12 +1047,28 @@ function ImageUpload() {
                       </button>
                     </div>
 
+                    <div style={{ marginBottom: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--mono)', fontSize: '10px', marginBottom: '4px' }}>
+                        <span>Confidence Filter</span>
+                        <span>≥ {Math.round(minConf * 100)}% ({visibleBoxes.length}/{boxes.length})</span>
+                      </div>
+                      <input
+                        type="range"
+                        className="studio-range"
+                        min={15}
+                        max={90}
+                        step={5}
+                        value={Math.round(minConf * 100)}
+                        onChange={(e) => setMinConf(Number(e.target.value) / 100)}
+                      />
+                    </div>
+
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {Object.keys(findingsCounts).map((lbl) => {
                         const clr = CLASS_DATA[lbl]?.color || '#ff3126';
                         const sev = CLASS_DATA[lbl]?.sev || 'Unknown';
                         const confAvg =
-                          boxes
+                          visibleBoxes
                             .filter((b) => (typeof b.label === 'number' ? Object.keys(CLASS_DATA)[b.label] : b.label) === lbl)
                             .reduce((acc, b) => acc + b.conf, 0) / findingsCounts[lbl];
 

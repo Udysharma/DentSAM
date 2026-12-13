@@ -62,8 +62,8 @@ const patientSchema = new Schema<IPatient>({
     },
     email: {
         type: String,
-        minlength: 10,
-        maxlength: 30,
+        minlength: 5,
+        maxlength: 120,
     },
     birthDate: {
         type: Date,

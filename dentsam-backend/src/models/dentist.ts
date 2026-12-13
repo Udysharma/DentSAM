@@ -48,8 +48,8 @@ const dentistSchema = new Schema<IDentist>({
     email: {
         type: String,
         required: true,
-        minlength: 10,
-        maxlength: 30,
+        minlength: 5,
+        maxlength: 120,
         unique: true
     },
     password: {

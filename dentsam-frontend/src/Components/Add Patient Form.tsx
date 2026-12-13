@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import registerImage from '../assets/Register patient data.png';
 import api from '../lib/axiosInstance';
-import { generateDentSamPdfReport } from '../utils/pdfGenerator';
 
 interface PatientFormData {
   firstName: string;
@@ -90,7 +89,7 @@ function PatientRegister() {
     }
   }
 
-  const downloadRegistrationPDF = () => {
+  const downloadRegistrationPDF = async () => {
     if (!registeredPatient) return;
 
     const fullName = `${registeredPatient.firstName} ${registeredPatient.lastName || ''}`.trim();
@@ -98,6 +97,7 @@ function PatientRegister() {
       ? `${calculateAge(registeredPatient.birthDate)}`
       : undefined;
 
+    const { generateDentSamPdfReport } = await import('../utils/pdfGenerator');
     const doc = generateDentSamPdfReport({
       title: 'Patient Registration Receipt',
       patientInfo: {

@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
-import { generateDentSamPdfReport } from '../utils/pdfGenerator';
 
 interface Detection {
   label: string;
@@ -18,23 +17,29 @@ interface XRay {
   createdAt?: string;
   detectionResult?: Detection[];
   detectionComment?: string;
+  taggedTeeth?: string[];
 }
 
 export default function ViewXrays() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const routeState = (location.state as any) || {};
-  const clinicId: string | number | undefined = routeState.clinicId;
-  const patientName: string | undefined = routeState.patientName;
+  const clinicId: string | number | undefined = searchParams.get('clinicId') || routeState.clinicId;
+  const [patientName, setPatientName] = useState<string | undefined>(routeState.patientName);
 
   const [xrays, setXrays] = useState<XRay[]>(routeState.xrays || []);
+  const [loading, setLoading] = useState<boolean>(Boolean(!routeState.xrays && clinicId));
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<XRay | null>(null);
   const [lightbox, setLightbox] = useState<{ url: string; label: string } | null>(null);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if (e.key === 'Escape') setLightbox(null);
+    if (e.key === 'Escape') {
+      setLightbox(null);
+      setConfirmDelete(null);
+    }
   }, []);
 
   useEffect(() => {
@@ -42,13 +47,47 @@ export default function ViewXrays() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
+  useEffect(() => {
+    if (clinicId && (!routeState.xrays || routeState.xrays.length === 0)) {
+      setLoading(true);
+      Promise.allSettled([
+        api.get(`/api/dentists/patients/${clinicId}/xrays`),
+        api.get(`/api/dentists/patients/${clinicId}`),
+      ])
+        .then(([xRes, pRes]) => {
+          if (xRes.status === 'fulfilled' && Array.isArray(xRes.value.data)) {
+            setXrays(xRes.value.data);
+          }
+          if (pRes.status === 'fulfilled' && pRes.value.data) {
+            const p = pRes.value.data;
+            const name = [p.firstName, p.middleName, p.lastName].filter(Boolean).join(' ');
+            if (name) setPatientName(name);
+          }
+        })
+        .finally(() => setLoading(false));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clinicId]);
+
+  if (loading) {
+    return (
+      <div className="ed-page" style={{ display: 'grid', placeItems: 'center' }}>
+        <p className="section-number" style={{ margin: 0 }}>Loading clinic radiographs…</p>
+      </div>
+    );
+  }
+
   if (xrays.length === 0 && !deletingId) {
     return (
       <div className="ed-page" style={{ display: 'grid', placeItems: 'center' }}>
         <div className="empty-state" style={{ maxWidth: '480px' }}>
           <p>No X-ray reports available for this patient.</p>
-          <button type="button" className="ed-btn ed-btn--ghost" onClick={() => navigate('/ViewPatient')}>
-            <span>← Back to Patient Search</span>
+          <button
+            type="button"
+            className="ed-btn ed-btn--ghost"
+            onClick={() => navigate(clinicId ? `/ViewPatient?clinicId=${clinicId}` : '/ViewPatient')}
+          >
+            <span>← Back to Patient Dossier</span>
           </button>
         </div>
       </div>
@@ -69,13 +108,14 @@ export default function ViewXrays() {
     }
   }
 
-  function downloadPDF(xray: XRay, idx: number) {
+  async function downloadPDF(xray: XRay, idx: number) {
     const formattedFindings = (xray.detectionResult || []).map((d) => ({
       condition: d.label,
       confidence: d.conf,
     }));
 
     const scanDateRaw = xray.xrayDate || xray.createdAt;
+    const { generateDentSamPdfReport } = await import('../utils/pdfGenerator');
     const doc = generateDentSamPdfReport({
       title: 'AI Diagnostic Report',
       patientInfo: {
@@ -86,6 +126,7 @@ export default function ViewXrays() {
       },
       imageDataUrl: xray.imageUrl,
       findings: formattedFindings,
+      taggedTeeth: xray.taggedTeeth,
       doctorNotes: xray.detectionComment,
     });
 
@@ -145,7 +186,11 @@ export default function ViewXrays() {
             <button
               type="button"
               className="ed-btn"
-              onClick={() => navigate('/CompareXrays', { state: { clinicId } })}
+              onClick={() =>
+                navigate(clinicId ? `/CompareXrays?clinicId=${clinicId}` : '/CompareXrays', {
+                  state: { clinicId },
+                })
+              }
             >
               <span>Compare Scans</span>
               <span aria-hidden="true">↗</span>

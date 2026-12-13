@@ -583,21 +583,33 @@ export default function MainFunctionalities() {
                       <button
                         type="button"
                         className="ed-btn ed-btn--sm"
-                        onClick={() => navigate('/ImageUpload', { state: { clinicId: p.clinicId } })}
+                        onClick={() =>
+                          navigate(`/ImageUpload?clinicId=${p.clinicId}`, {
+                            state: { clinicId: p.clinicId },
+                          })
+                        }
                       >
                         Upload X-Ray ↗
                       </button>
                       <button
                         type="button"
                         className="ed-btn ed-btn--ghost ed-btn--sm"
-                        onClick={() => navigate('/ViewPatient', { state: { prefillId: p.clinicId } })}
+                        onClick={() =>
+                          navigate(`/ViewPatient?clinicId=${p.clinicId}`, {
+                            state: { prefillId: p.clinicId },
+                          })
+                        }
                       >
                         View Chart
                       </button>
                       <button
                         type="button"
                         className="ed-btn ed-btn--ghost ed-btn--sm"
-                        onClick={() => navigate('/CostAnalyzer', { state: { clinicId: p.clinicId } })}
+                        onClick={() =>
+                          navigate(`/CostAnalyzer?clinicId=${p.clinicId}`, {
+                            state: { clinicId: p.clinicId },
+                          })
+                        }
                       >
                         Cost Quote
                       </button>

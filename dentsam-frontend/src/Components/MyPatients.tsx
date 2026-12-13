@@ -15,6 +15,7 @@ interface Patient {
   birthDate: string;
   clinicId: number;
   userName: string;
+  xrayCount?: number;
 }
 
 export default function MyPatients() {
@@ -32,6 +33,10 @@ export default function MyPatients() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setConfirmDelete(null);
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       if (e.key === '/') {
@@ -256,7 +261,11 @@ export default function MyPatients() {
                 key={patient._id}
                 className="ed-card ed-card--interactive"
                 style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '18px' }}
-                onClick={() => navigate('/ViewPatient', { state: { prefillId: patient.clinicId } })}
+                onClick={() =>
+                  navigate(`/ViewPatient?clinicId=${patient.clinicId}`, {
+                    state: { prefillId: patient.clinicId },
+                  })
+                }
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
@@ -304,6 +313,11 @@ export default function MyPatients() {
                   <span className="ed-badge">
                     {patient.birthDate ? calcAge(patient.birthDate) : patient.age} yrs
                   </span>
+                  {typeof patient.xrayCount === 'number' && (
+                    <span className="ed-badge">
+                      {patient.xrayCount} OPG{patient.xrayCount !== 1 ? 's' : ''}
+                    </span>
+                  )}
                 </div>
 
                 <div
@@ -314,7 +328,11 @@ export default function MyPatients() {
                     type="button"
                     className="ed-btn ed-btn--sm"
                     style={{ flex: 1 }}
-                    onClick={() => navigate('/ImageUpload', { state: { clinicId: patient.clinicId } })}
+                    onClick={() =>
+                      navigate(`/ImageUpload?clinicId=${patient.clinicId}`, {
+                        state: { clinicId: patient.clinicId },
+                      })
+                    }
                   >
                     <span>Upload X-Ray</span>
                     <span aria-hidden="true">↗</span>
@@ -322,14 +340,22 @@ export default function MyPatients() {
                   <button
                     type="button"
                     className="ed-btn ed-btn--ghost ed-btn--sm"
-                    onClick={() => navigate('/CostAnalyzer', { state: { clinicId: patient.clinicId } })}
+                    onClick={() =>
+                      navigate(`/CostAnalyzer?clinicId=${patient.clinicId}`, {
+                        state: { clinicId: patient.clinicId },
+                      })
+                    }
                   >
                     Quote
                   </button>
                   <button
                     type="button"
                     className="ed-btn ed-btn--ghost ed-btn--sm"
-                    onClick={() => navigate('/CompareXrays', { state: { clinicId: patient.clinicId } })}
+                    onClick={() =>
+                      navigate(`/CompareXrays?clinicId=${patient.clinicId}`, {
+                        state: { clinicId: patient.clinicId },
+                      })
+                    }
                   >
                     Compare
                   </button>

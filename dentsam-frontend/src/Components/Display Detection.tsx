@@ -1,9 +1,8 @@
-import axios from 'axios';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { apiUrl } from '../config/api';
+import api from '../lib/axiosInstance';
 import { CLASS_DATA, getRec } from '../config/constants';
 import Odontogram from './Odontogram';
 
@@ -21,7 +20,6 @@ function DisplayDetection() {
 
   const xray = (location.state as any)?.xray || null;
 
-  const baseURL = apiUrl(`/api/dentists/xrays/${xray?._id}/comments`);
   const {
     register,
     handleSubmit,
@@ -35,7 +33,9 @@ function DisplayDetection() {
   const [minConf, setMinConf] = useState(0);
   const [copied, setCopied] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [taggedTeeth, setTaggedTeeth] = useState<string[]>([]);
+  const [taggedTeeth, setTaggedTeeth] = useState<string[]>(
+    Array.isArray(xray?.taggedTeeth) ? xray.taggedTeeth : []
+  );
 
   const toggleTooth = (fdi: string) => {
     setTaggedTeeth((prev) =>
@@ -164,24 +164,22 @@ function DisplayDetection() {
   }
 
   async function onSubmit(data: any) {
+    if (!xray?._id) {
+      toast.error('No saved X-ray ID found.');
+      return;
+    }
     setLoading(true);
     setSaved(false);
-    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-    const authToken = token?.startsWith('Bearer ') ? token : `Bearer ${token}`;
     try {
-      const payload = {
-        ...data,
-        comment:
-          taggedTeeth.length > 0
-            ? `${data.comment}\n[Tagged FDI Teeth: ${taggedTeeth.map((t) => `#${t}`).join(', ')}]`
-            : data.comment,
-      };
-      await axios.post(baseURL, payload, { headers: { authorization: authToken || '' } });
+      await api.patch(`/api/dentists/xrays/${xray._id}`, {
+        detectionComment: data.comment,
+        taggedTeeth,
+      });
       setSaved(true);
       reset();
-      toast.success('Clinical comment saved.');
+      toast.success('Clinical notes and tagged teeth saved.');
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to save comment.');
+      toast.error(err.response?.data?.error || 'Failed to save clinical notes.');
     } finally {
       setLoading(false);
     }

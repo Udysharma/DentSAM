@@ -1,9 +1,7 @@
-import axios from 'axios';
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { apiUrl } from '../config/api';
 import api from '../lib/axiosInstance';
 
 interface PatientData {
@@ -37,6 +35,7 @@ interface EditFormData {
 function ViewPatient() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [patient, setPatient] = useState<PatientData | null>(null);
   const [error, setError] = useState<string>('');
@@ -45,7 +44,7 @@ function ViewPatient() {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const { register, handleSubmit } = useForm<FormData>();
+  const { register, handleSubmit, setValue } = useForm<FormData>();
   const {
     register: registerEdit,
     handleSubmit: handleEditSubmit,
@@ -53,12 +52,24 @@ function ViewPatient() {
     formState: { errors: editErrors },
   } = useForm<EditFormData>();
 
-  const prefillId = (location.state as any)?.prefillId;
+  const prefillId = searchParams.get('clinicId') || (location.state as any)?.prefillId;
   useEffect(() => {
     if (prefillId) {
+      setValue('clinicId', String(prefillId));
       fetchPatient(String(prefillId));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowEditModal(false);
+        setConfirmDelete(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const calculateAge = (birthDate: string): number => {
@@ -74,20 +85,10 @@ function ViewPatient() {
     setLoading(true);
     setError('');
     setPatient(null);
+    setSearchParams({ clinicId: clinicIdStr }, { replace: true });
 
-    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-    if (!token) {
-      setLoading(false);
-      setError('Session expired. Please sign in again.');
-      navigate('/Login');
-      return;
-    }
-
-    const authToken = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
     try {
-      const res = await axios.get(apiUrl(`/api/dentists/patients/${clinicIdStr}`), {
-        headers: { authorization: authToken },
-      });
+      const res = await api.get(`/api/dentists/patients/${clinicIdStr}`);
       setPatient(res.data);
     } catch (err: any) {
       setError(err.response?.data?.message || err.response?.data?.error || 'Patient not found');
@@ -103,16 +104,11 @@ function ViewPatient() {
   async function onViewXrays() {
     if (!patient) return;
     setLoading(true);
-    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-    const authToken = token?.startsWith('Bearer ') ? token : `Bearer ${token}`;
     try {
-      const res = await axios.get(apiUrl(`/api/dentists/patients/${patient.clinicId}/xrays`), {
-        headers: { authorization: authToken },
-      });
+      const res = await api.get(`/api/dentists/patients/${patient.clinicId}/xrays`);
       const fullName = [patient.firstName, patient.middleName, patient.lastName].filter(Boolean).join(' ');
-      navigate('/ViewOldXrays', {
+      navigate(`/ViewOldXrays?clinicId=${patient.clinicId}`, {
         state: { xrays: res.data, clinicId: patient.clinicId, patientName: fullName },
-        replace: true,
       });
     } catch (err: any) {
       setError(err.response?.data?.message || 'No X-rays found');
@@ -123,7 +119,7 @@ function ViewPatient() {
 
   const onUploadXray = () => {
     if (patient) {
-      navigate('/ImageUpload', { state: { clinicId: patient.clinicId } });
+      navigate(`/ImageUpload?clinicId=${patient.clinicId}`, { state: { clinicId: patient.clinicId } });
     } else {
       setError('Please search for a patient first');
     }
@@ -289,6 +285,17 @@ function ViewPatient() {
                 <button type="button" className="ed-btn ed-btn--ghost" onClick={onUploadXray}>
                   <span>Upload X-Ray</span>
                   <span aria-hidden="true">→</span>
+                </button>
+                <button
+                  type="button"
+                  className="ed-btn ed-btn--ghost"
+                  onClick={() =>
+                    navigate(`/CostAnalyzer?clinicId=${patient.clinicId}`, {
+                      state: { clinicId: patient.clinicId },
+                    })
+                  }
+                >
+                  <span>Cost Quote</span>
                 </button>
                 <button type="button" className="ed-btn ed-btn--ghost" onClick={openEditModal}>
                   <span>Edit</span>

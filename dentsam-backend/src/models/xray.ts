@@ -8,6 +8,8 @@ export interface IXRay extends Document {
     reportPdfUrl?: string;
     detectionComment?: string;
     detectionResult?: Record<string, unknown>;
+    taggedTeeth?: string[];
+    treatmentPlan?: unknown[];
     createdAt: Date;
     updatedAt: Date;
 }
@@ -34,6 +36,13 @@ const xraySchema = new Schema<IXRay>({
         type: String,
     },
     detectionResult: {
+        type: Schema.Types.Mixed,
+    },
+    taggedTeeth: {
+        type: [String],
+        default: [],
+    },
+    treatmentPlan: {
         type: Schema.Types.Mixed,
     },
 }, { timestamps: true });
