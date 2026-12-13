@@ -13,6 +13,17 @@ interface PatientSummary {
   birthDate?: string;
 }
 
+interface DoctorProfile {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  userName?: string;
+  yearsOfExperience?: number | string;
+  medicalId?: string;
+  clinicAddress?: string;
+  clinicPhone?: string;
+}
+
 function getDoctorName(): string {
   try {
     const token = localStorage.getItem('token') || sessionStorage.getItem('token');
@@ -108,6 +119,7 @@ export default function MainFunctionalities() {
   const location = useLocation();
   const navigate = useNavigate();
   const [doctorName, setDoctorName] = useState('');
+  const [profile, setProfile] = useState<DoctorProfile | null>(null);
   const [patients, setPatients] = useState<PatientSummary[]>([]);
   const [patientsLoading, setPatientsLoading] = useState(true);
   const [clock, setClock] = useState(() =>
@@ -130,104 +142,229 @@ export default function MainFunctionalities() {
       window.history.replaceState({}, '', '/MainFunctions');
     }
     setDoctorName(getDoctorName());
+
     setPatientsLoading(true);
-    api
-      .get('/api/dentists/patients')
-      .then((res) => {
-        setPatients(Array.isArray(res.data) ? res.data : []);
+    Promise.allSettled([api.get('/api/dentists/patients'), api.get('/api/dentists/profile')])
+      .then(([patientsRes, profileRes]) => {
+        if (patientsRes.status === 'fulfilled' && Array.isArray(patientsRes.value.data)) {
+          setPatients(patientsRes.value.data);
+        } else {
+          setPatients([]);
+        }
+        if (profileRes.status === 'fulfilled' && profileRes.value.data) {
+          setProfile(profileRes.value.data);
+        }
       })
-      .catch(() => setPatients([]))
       .finally(() => setPatientsLoading(false));
   }, [location]);
+
+  const fullName =
+    profile?.firstName || profile?.lastName
+      ? `${profile.firstName || ''} ${profile.lastName || ''}`.trim()
+      : doctorName;
 
   const recentPatients = patients.slice(-4).reverse();
 
   return (
-    <div>
+    <div className="ed-page">
       <style>{`
-        .ws-grid {
+        .ws-shell {
+          width: var(--page);
+          margin-inline: auto;
+          display: grid;
+          grid-template-columns: minmax(300px, 0.37fr) minmax(0, 0.63fr);
+          gap: clamp(28px, 4vw, 52px);
+          align-items: start;
+        }
+        .ws-sidebar {
+          position: sticky;
+          top: calc(var(--header-height) + 24px);
+          border: 1px solid var(--line);
+          background: var(--paper);
+          padding: clamp(24px, 3vw, 36px);
+          overflow: hidden;
+          isolation: isolate;
+        }
+        .ws-sidebar .wasm-canvas,
+        .ws-sidebar .canvas-fallback {
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          opacity: 0.45;
+        }
+        .ws-sidebar h1 {
+          margin: 12px 0 8px;
+          font-size: clamp(32px, 3.4vw, 48px);
+          font-weight: 560;
+          letter-spacing: -0.055em;
+          line-height: 0.94;
+        }
+        .ws-meta-time {
+          font-family: var(--mono);
+          font-size: 10px;
+          letter-spacing: 0.08em;
+          color: var(--muted);
+          text-transform: uppercase;
+        }
+        .ws-detail-list {
+          margin: 24px 0;
+          padding: 0;
+          list-style: none;
+          border-top: 1px solid var(--line);
+        }
+        .ws-detail-list li {
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 11px 0;
+          border-bottom: 1px solid var(--line);
+          font-size: 13px;
+        }
+        .ws-detail-list li span:first-child {
+          font-family: var(--mono);
+          font-size: 10px;
+          letter-spacing: 0.07em;
+          text-transform: uppercase;
+          color: var(--muted);
+          flex-shrink: 0;
+        }
+        .ws-detail-list li span:last-child {
+          text-align: right;
+          font-weight: 500;
+          word-break: break-word;
+        }
+        .ws-mini-stats {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
           border-top: 1px solid var(--line);
           border-left: 1px solid var(--line);
+          margin-bottom: 22px;
+          background: var(--bone);
+        }
+        .ws-mini-stat {
+          padding: 14px;
+          border-right: 1px solid var(--line);
+          border-bottom: 1px solid var(--line);
+        }
+        .ws-mini-stat strong {
+          display: block;
+          font-size: 20px;
+          font-weight: 600;
+          letter-spacing: -0.04em;
+          margin-bottom: 2px;
+        }
+        .ws-mini-stat span {
+          font-family: var(--mono);
+          font-size: 9.5px;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          color: var(--muted);
+        }
+        .ws-sidebar-engines {
+          margin-top: 24px;
+          padding-top: 18px;
+          border-top: 1px solid var(--line);
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .ws-engine-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          font-size: 12.5px;
+        }
+        .ws-main {
+          display: flex;
+          flex-direction: column;
+          gap: 48px;
+        }
+        .ws-section-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-end;
+          flex-wrap: wrap;
+          gap: 14px;
+          margin-bottom: 20px;
+        }
+        .ws-section-head h2 {
+          margin: 0;
+          font-size: clamp(28px, 3.2vw, 44px);
+          font-weight: 560;
+          letter-spacing: -0.05em;
+          line-height: 0.95;
+        }
+        .ws-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 14px;
         }
         .ws-card {
           display: flex;
           flex-direction: column;
           justify-content: space-between;
-          min-height: 230px;
-          padding: clamp(24px, 3vw, 38px);
-          border-right: 1px solid var(--line);
-          border-bottom: 1px solid var(--line);
+          min-height: 210px;
+          padding: clamp(22px, 2.5vw, 30px);
+          border: 1px solid var(--line);
           background: var(--bone);
           text-decoration: none;
-          transition: background 200ms ease, color 200ms ease;
+          transition: transform 220ms var(--ease), border-color 200ms ease, background 200ms ease;
         }
         .ws-card:hover {
+          transform: translateY(-3px);
+          border-color: var(--ink);
           background: var(--paper);
         }
         .ws-card--featured {
-          background: var(--ink);
-          color: var(--bone);
+          border-color: var(--red);
+          background: linear-gradient(155deg, rgba(255, 49, 38, 0.14) 0%, var(--paper) 65%);
         }
         .ws-card--featured:hover {
-          background: #1c1b18;
-          color: #f1eee6;
-        }
-        .ws-card--featured .section-number,
-        .ws-card--featured .ws-desc {
-          color: color-mix(in srgb, var(--bone) 74%, transparent);
-        }
-        [data-theme='dark'] .ws-card--featured:hover {
-          background: #e5e1d7;
-          color: #11110f;
+          border-color: var(--red);
+          background: linear-gradient(155deg, rgba(255, 49, 38, 0.22) 0%, var(--paper) 65%);
         }
         .ws-card-top {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          margin-bottom: 24px;
+          margin-bottom: 20px;
+        }
+        .ws-card--featured .status-chip {
+          border-color: rgba(255, 49, 38, 0.55);
+          color: var(--red);
         }
         .ws-title {
-          margin: 0 0 10px;
-          font-size: clamp(26px, 3vw, 40px);
+          margin: 0 0 8px;
+          font-size: clamp(22px, 2.2vw, 30px);
           font-weight: 560;
-          letter-spacing: -0.045em;
-          line-height: 0.96;
+          letter-spacing: -0.04em;
+          line-height: 1;
         }
         .ws-desc {
-          margin: 0 0 22px;
-          font-size: 14px;
+          margin: 0 0 18px;
+          font-size: 13.5px;
           line-height: 1.5;
           color: var(--ink-soft);
-          max-width: 440px;
         }
         .ws-arrow {
           font-family: var(--mono);
-          font-size: 11px;
+          font-size: 10.5px;
           text-transform: uppercase;
           letter-spacing: 0.06em;
           display: inline-flex;
           align-items: center;
-          gap: 10px;
+          gap: 8px;
           transition: transform 250ms var(--ease);
         }
+        .ws-card--featured .ws-arrow {
+          color: var(--red);
+        }
         .ws-card:hover .ws-arrow {
-          transform: translateX(6px);
+          transform: translateX(5px);
         }
-        .ws-telemetry {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 16px;
-        }
-        .ws-model-card {
+        .ws-patient-list {
           border: 1px solid var(--line);
-          background: var(--paper);
-          padding: 22px;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          gap: 16px;
+          border-bottom: 0;
         }
         .ws-patient-row {
           display: flex;
@@ -235,229 +372,223 @@ export default function MainFunctionalities() {
           justify-content: space-between;
           flex-wrap: wrap;
           gap: 14px;
-          padding: 18px 20px;
-          border-top: 1px solid var(--line);
+          padding: 16px 20px;
+          border-bottom: 1px solid var(--line);
           background: var(--paper);
         }
-        .ws-patient-row:last-child {
-          border-bottom: 1px solid var(--line);
+        @media (max-width: 1040px) {
+          .ws-shell {
+            grid-template-columns: 1fr;
+          }
+          .ws-sidebar {
+            position: static;
+          }
         }
-        @media (max-width: 820px) {
-          .ws-grid,
-          .ws-telemetry {
+        @media (max-width: 680px) {
+          .ws-grid {
             grid-template-columns: 1fr;
           }
         }
       `}</style>
 
-      {/* ── INTRO HEADER ── */}
-      <section className="page-intro" style={{ position: 'relative', overflow: 'clip' }}>
-        <WebGLField mode={2} />
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '12px',
-            marginBottom: '18px',
-          }}
-        >
+      <div className="ws-shell">
+        {/* ── LEFT COLUMN: CLINICIAN NAME, DETAILS & LIVE TELEMETRY ── */}
+        <aside className="ws-sidebar" aria-label="Clinician profile and status">
+          <WebGLField mode={2} />
+
           <p className="section-number" style={{ margin: 0 }}>
             <span className="live-dot" aria-hidden="true" />
-            {getGreeting()} · Clinical Workspace
+            {getGreeting()} · Clinical Desk
           </p>
-          <span
-            style={{
-              fontFamily: 'var(--mono)',
-              fontSize: '11px',
-              letterSpacing: '0.06em',
-              color: 'var(--muted)',
-            }}
-          >
-            LOCAL TIME · {clock} · CTRL+K TO JUMP
-          </span>
-        </div>
 
-        <h1>{doctorName ? `Dr. ${doctorName}.` : 'Clinician Desk.'}</h1>
+          <h1>{fullName ? (/^dr\.?\s/i.test(fullName) ? `${fullName}.` : `Dr. ${fullName}.`) : 'Clinician Desk.'}</h1>
+          <p className="ws-meta-time">
+            LOCAL TIME · {clock} · CTRL+K
+          </p>
 
-        <div className="history-stats">
-          <span>
-            <strong>{patientsLoading ? '—' : patients.length}</strong>
-            Registered patients
-          </span>
-          <span>
-            <strong>3 Active</strong>
-            Detection &amp; PDF services
-          </span>
-          <span>
-            <strong>6 Classes</strong>
-            Pathology taxonomy
-          </span>
-          <span>
-            <strong>FDI 32</strong>
-            Tooth chart tagging
-          </span>
-        </div>
-      </section>
+          <ul className="ws-detail-list">
+            <li>
+              <span>License ID</span>
+              <span>{profile?.medicalId || 'Not set'}</span>
+            </li>
+            <li>
+              <span>Experience</span>
+              <span>
+                {profile?.yearsOfExperience !== undefined && profile?.yearsOfExperience !== ''
+                  ? `${profile.yearsOfExperience} yrs`
+                  : '—'}
+              </span>
+            </li>
+            <li>
+              <span>Email</span>
+              <span>{profile?.email || '—'}</span>
+            </li>
+            <li>
+              <span>Clinic Phone</span>
+              <span>{profile?.clinicPhone || '—'}</span>
+            </li>
+            <li>
+              <span>Clinic Address</span>
+              <span>{profile?.clinicAddress || 'Update in Profile'}</span>
+            </li>
+          </ul>
 
-      {/* ── MODULES GRID ── */}
-      <section className="section" style={{ paddingTop: '64px', borderTop: 0 }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-end',
-            marginBottom: '28px',
-            flexWrap: 'wrap',
-            gap: '16px',
-          }}
-        >
-          <div>
-            <p className="section-number" style={{ marginBottom: '8px' }}>
-              01 / Clinic workflows
-            </p>
-            <h2
-              style={{
-                margin: 0,
-                fontSize: 'clamp(32px, 4vw, 54px)',
-                fontWeight: 560,
-                letterSpacing: '-0.05em',
-              }}
-            >
-              Select a workflow
-            </h2>
+          <div className="ws-mini-stats">
+            <div className="ws-mini-stat">
+              <strong>{patientsLoading ? '—' : patients.length}</strong>
+              <span>Patients</span>
+            </div>
+            <div className="ws-mini-stat">
+              <strong>3 Active</strong>
+              <span>AI Engines</span>
+            </div>
+            <div className="ws-mini-stat">
+              <strong>6 Classes</strong>
+              <span>Pathologies</span>
+            </div>
+            <div className="ws-mini-stat">
+              <strong>FDI 32</strong>
+              <span>Tooth Chart</span>
+            </div>
           </div>
-          <Link to="/ImageUpload" className="ed-btn">
-            <span>New X-Ray Scan</span>
-            <span aria-hidden="true">↗</span>
-          </Link>
-        </div>
 
-        <div className="ws-grid">
-          {MENU_ITEMS.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={`ws-card${item.featured ? ' ws-card--featured' : ''}`}
-            >
-              <div className="ws-card-top">
-                <span className="section-number" style={{ margin: 0 }}>
-                  {item.index}
-                </span>
-                <span className="status-chip">{item.tag}</span>
-              </div>
-              <div>
-                <h3 className="ws-title">{item.title}</h3>
-                <p className="ws-desc">{item.description}</p>
-                <span className="ws-arrow">
-                  <span>Open module</span>
-                  <span aria-hidden="true">→</span>
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* ── LIVE CLINIC PATIENTS QUICK FEED ── */}
-      <section className="section" style={{ paddingTop: '72px' }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-end',
-            marginBottom: '24px',
-            flexWrap: 'wrap',
-            gap: '12px',
-          }}
-        >
-          <div>
-            <p className="section-number" style={{ marginBottom: '6px' }}>
-              02 / Recent patients
-            </p>
-            <h2 style={{ margin: 0, fontSize: 'clamp(28px, 3.5vw, 44px)', fontWeight: 560, letterSpacing: '-0.04em' }}>
-              Quick chart actions
-            </h2>
-          </div>
-          <Link to="/MyPatients" className="text-link">
-            View all {patients.length} patients <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-
-        {patientsLoading ? (
-          <div className="ed-card">
-            <p className="section-number" style={{ margin: 0 }}>Loading clinic records…</p>
-          </div>
-        ) : recentPatients.length === 0 ? (
-          <div className="empty-state">
-            <p>No patients registered in your clinic yet.</p>
-            <Link to="/PatientRegister" className="ed-btn">
-              <span>Register First Patient</span>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <Link to="/ImageUpload" className="ed-btn" style={{ flex: '1 1 auto' }}>
+              <span>New X-Ray Scan</span>
               <span aria-hidden="true">↗</span>
             </Link>
+            <Link to="/Profile" className="ed-btn ed-btn--ghost">
+              <span>Edit Details</span>
+            </Link>
           </div>
-        ) : (
-          <div style={{ borderLeft: '1px solid var(--line)', borderRight: '1px solid var(--line)' }}>
-            {recentPatients.map((p) => (
-              <div key={p._id} className="ws-patient-row">
-                <div>
-                  <strong style={{ fontSize: '17px', display: 'block' }}>
-                    {p.firstName} {p.lastName || ''}
-                  </strong>
-                  <span style={{ fontFamily: 'var(--mono)', fontSize: '10px', color: 'var(--muted)' }}>
-                    CLINIC ID #{p.clinicId} {p.gender ? `· ${p.gender}` : ''}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="ed-btn ed-btn--sm"
-                    onClick={() => navigate('/ImageUpload', { state: { clinicId: p.clinicId } })}
-                  >
-                    Upload X-Ray ↗
-                  </button>
-                  <button
-                    type="button"
-                    className="ed-btn ed-btn--ghost ed-btn--sm"
-                    onClick={() => navigate('/ViewPatient', { state: { prefillId: p.clinicId } })}
-                  >
-                    View Chart
-                  </button>
-                  <button
-                    type="button"
-                    className="ed-btn ed-btn--ghost ed-btn--sm"
-                    onClick={() => navigate('/CostAnalyzer', { state: { clinicId: p.clinicId } })}
-                  >
-                    Cost Quote
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
 
-      {/* ── SUBSYSTEM STATUS ── */}
-      <section className="section" style={{ paddingTop: '72px', paddingBottom: '96px' }}>
-        <p className="section-number">03 / Inference pipeline status</p>
-        <div className="ws-telemetry">
-          {AI_MODELS.map((m) => (
-            <div key={m.name} className="ws-model-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: '20px', letterSpacing: '-0.03em' }}>{m.name}</strong>
+          <div className="ws-sidebar-engines">
+            <span className="section-number" style={{ margin: '0 0 2px' }}>
+              Inference Engines
+            </span>
+            {AI_MODELS.map((m) => (
+              <div key={m.name} className="ws-engine-row">
+                <div>
+                  <strong>{m.name}</strong>{' '}
+                  <span style={{ color: 'var(--muted)', fontSize: '11px' }}>· {m.role}</span>
+                </div>
                 <span style={{ fontFamily: 'var(--mono)', fontSize: '10px', textTransform: 'uppercase' }}>
                   <span className="live-dot" aria-hidden="true" />
                   {m.status}
                 </span>
               </div>
-              <span style={{ fontFamily: 'var(--mono)', fontSize: '11px', color: 'var(--muted)' }}>
-                {m.role}
-              </span>
+            ))}
+          </div>
+        </aside>
+
+        {/* ── RIGHT COLUMN: SERVICES CARDS GRID & QUICK CHART ACTIONS ── */}
+        <div className="ws-main">
+          <section aria-labelledby="ws-services-title">
+            <div className="ws-section-head">
+              <div>
+                <p className="section-number" style={{ marginBottom: '6px' }}>
+                  01 / Clinic Services
+                </p>
+                <h2 id="ws-services-title">Select a service</h2>
+              </div>
+              <Link to="/MyPatients" className="text-link">
+                Patient directory ({patients.length}) <span aria-hidden="true">→</span>
+              </Link>
             </div>
-          ))}
+
+            <div className="ws-grid">
+              {MENU_ITEMS.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`ws-card${item.featured ? ' ws-card--featured' : ''}`}
+                >
+                  <div className="ws-card-top">
+                    <span className="section-number" style={{ margin: 0 }}>
+                      {item.index}
+                    </span>
+                    <span className="status-chip">{item.tag}</span>
+                  </div>
+                  <div>
+                    <h3 className="ws-title">{item.title}</h3>
+                    <p className="ws-desc">{item.description}</p>
+                    <span className="ws-arrow">
+                      <span>Open service</span>
+                      <span aria-hidden="true">→</span>
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          <section aria-labelledby="ws-recent-title">
+            <div className="ws-section-head">
+              <div>
+                <p className="section-number" style={{ marginBottom: '6px' }}>
+                  02 / Recent patients
+                </p>
+                <h2 id="ws-recent-title">Quick chart actions</h2>
+              </div>
+              <Link to="/MyPatients" className="text-link">
+                View all {patients.length} patients <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+
+            {patientsLoading ? (
+              <div className="ed-card">
+                <p className="section-number" style={{ margin: 0 }}>Loading clinic records…</p>
+              </div>
+            ) : recentPatients.length === 0 ? (
+              <div className="empty-state">
+                <p>No patients registered in your clinic yet.</p>
+                <Link to="/PatientRegister" className="ed-btn">
+                  <span>Register First Patient</span>
+                  <span aria-hidden="true">↗</span>
+                </Link>
+              </div>
+            ) : (
+              <div className="ws-patient-list">
+                {recentPatients.map((p) => (
+                  <div key={p._id} className="ws-patient-row">
+                    <div>
+                      <strong style={{ fontSize: '16px', display: 'block' }}>
+                        {p.firstName} {p.lastName || ''}
+                      </strong>
+                      <span style={{ fontFamily: 'var(--mono)', fontSize: '10px', color: 'var(--muted)' }}>
+                        CLINIC ID #{p.clinicId} {p.gender ? `· ${p.gender}` : ''}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="ed-btn ed-btn--sm"
+                        onClick={() => navigate('/ImageUpload', { state: { clinicId: p.clinicId } })}
+                      >
+                        Upload X-Ray ↗
+                      </button>
+                      <button
+                        type="button"
+                        className="ed-btn ed-btn--ghost ed-btn--sm"
+                        onClick={() => navigate('/ViewPatient', { state: { prefillId: p.clinicId } })}
+                      >
+                        View Chart
+                      </button>
+                      <button
+                        type="button"
+                        className="ed-btn ed-btn--ghost ed-btn--sm"
+                        onClick={() => navigate('/CostAnalyzer', { state: { clinicId: p.clinicId } })}
+                      >
+                        Cost Quote
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   );
 }
