@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
 import { generateDentSamPdfReport } from '../utils/pdfGenerator';
 
@@ -14,6 +15,7 @@ interface XRay {
   _id: string;
   imageUrl: string;
   xrayDate?: string;
+  createdAt?: string;
   detectionResult?: Detection[];
   detectionComment?: string;
 }
@@ -22,371 +24,238 @@ export default function ViewXrays() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [xrays, setXrays] = useState<XRay[]>((location.state as any)?.xrays || []);
+  const routeState = (location.state as any) || {};
+  const clinicId: string | number | undefined = routeState.clinicId;
+  const patientName: string | undefined = routeState.patientName;
+
+  const [xrays, setXrays] = useState<XRay[]>(routeState.xrays || []);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<XRay | null>(null);
   const [lightbox, setLightbox] = useState<{ url: string; label: string } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
-  // Auto-dismiss toast
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(t);
-  }, [toast]);
-
-  // Close lightbox on Escape
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') setLightbox(null);
   }, []);
+
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
-  // Guard: if navigated here without data (e.g. direct URL)
   if (xrays.length === 0 && !deletingId) {
     return (
-      <div style={{
-        display: 'flex', flexDirection: 'column', alignItems: 'center',
-        justifyContent: 'center', minHeight: 'calc(100dvh - var(--navbar-h))',
-        background: 'var(--app-bg)', gap: '1.25rem', padding: '2rem',
-      }}>
-        <div style={{ opacity: 0.7, textAlign: 'center' }}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: '4.5rem', height: '4.5rem', marginBottom: '1rem', color: 'var(--app-accent)' }}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.956-6.966m-1.956 6.966c.075-.407.1-.815.1-1.22 0-3.98-3.234-7.2-7.2-7.2-3.74 0-6.818 2.85-7.142 6.502a3.75 3.75 0 0 0-4.896 4.382ZM12 5.25v7.5m0-7.5 3 3m-3-3-3 3" />
-          </svg>
-          <p style={{ color: 'var(--app-muted)', fontSize: '0.95rem', fontWeight: 500 }}>
-            No X-ray reports available for this patient.
-          </p>
+      <div className="ed-page" style={{ display: 'grid', placeItems: 'center' }}>
+        <div className="empty-state" style={{ maxWidth: '480px' }}>
+          <p>No X-ray reports available for this patient.</p>
+          <button type="button" className="ed-btn ed-btn--ghost" onClick={() => navigate('/ViewPatient')}>
+            <span>← Back to Patient Search</span>
+          </button>
         </div>
-        <button className="app-btn app-btn-secondary" onClick={() => navigate('/ViewPatient')}>
-          ← Back to Patient Search
-        </button>
       </div>
     );
   }
 
-  // ── Delete X-ray ──────────────────────────────────────────────
   async function handleDeleteXray(xray: XRay) {
     setDeletingId(xray._id);
     try {
       await api.delete(`/api/dentists/xrays/${xray._id}`);
-      setXrays(prev => prev.filter(x => x._id !== xray._id));
+      setXrays((prev) => prev.filter((x) => x._id !== xray._id));
       setConfirmDelete(null);
+      toast.success('X-ray deleted.');
     } catch (err: any) {
-      setToast(err.response?.data?.error || 'Failed to delete X-ray. Please try again.');
+      toast.error(err.response?.data?.error || 'Failed to delete X-ray.');
     } finally {
       setDeletingId(null);
     }
   }
 
-  // ── PDF Report ────────────────────────────────────────────────
   function downloadPDF(xray: XRay, idx: number) {
-    const formattedFindings = (xray.detectionResult || []).map(d => ({
+    const formattedFindings = (xray.detectionResult || []).map((d) => ({
       condition: d.label,
-      confidence: d.conf
+      confidence: d.conf,
     }));
 
+    const scanDateRaw = xray.xrayDate || xray.createdAt;
     const doc = generateDentSamPdfReport({
       title: 'AI Diagnostic Report',
       patientInfo: {
-        name: patientName || `Patient #${clinicId}`,
-        clinicId: clinicId,
-        scanDate: xray.xrayDate ? new Date(xray.xrayDate).toLocaleDateString() : new Date(xray.createdAt).toLocaleDateString(),
-        totalFindings: formattedFindings.length
+        name: patientName || (clinicId ? `Patient #${clinicId}` : 'Patient'),
+        clinicId,
+        scanDate: scanDateRaw ? new Date(scanDateRaw).toLocaleDateString() : new Date().toLocaleDateString(),
+        totalFindings: formattedFindings.length,
       },
       imageDataUrl: xray.imageUrl,
       findings: formattedFindings,
-      doctorNotes: xray.detectionComment
+      doctorNotes: xray.detectionComment,
     });
 
     doc.save(`xray-report-${idx + 1}.pdf`);
+    toast.success('Diagnostic PDF downloaded.');
   }
 
   return (
-    <div style={{
-      background: 'var(--app-bg)',
-      minHeight: 'calc(100dvh - var(--navbar-h))',
-      padding: 'clamp(1.5rem, 4vw, 2.5rem)',
-      fontFamily: "'Inter', sans-serif",
-    }}>
-      <style>{`
-        /* Lightbox */
-        .xr-lightbox-overlay {
-          position: fixed; inset: 0; z-index: 10000;
-          background: rgba(0,0,0,0.92);
-          backdrop-filter: blur(10px);
-          display: flex; flex-direction: column;
-          align-items: center; justify-content: center;
-          animation: lbFadeIn 0.22s ease both;
-          padding: 1.5rem;
-        }
-        @keyframes lbFadeIn {
-          from { opacity: 0; }
-          to   { opacity: 1; }
-        }
-        .xr-lightbox-img {
-          max-width: min(90vw, 900px);
-          max-height: 80dvh;
-          object-fit: contain;
-          border-radius: 12px;
-          border: 1px solid rgba(6,182,212,0.2);
-          box-shadow: 0 0 60px rgba(6,182,212,0.1);
-          animation: lbScaleIn 0.25s cubic-bezier(0.16,1,0.3,1) both;
-        }
-        @keyframes lbScaleIn {
-          from { transform: scale(0.92); opacity: 0; }
-          to   { transform: scale(1); opacity: 1; }
-        }
-        .xr-lightbox-bar {
-          display: flex; align-items: center; justify-content: space-between;
-          width: min(90vw, 900px); margin-bottom: 14px;
-          color: rgba(255,255,255,0.75); font-size: 0.82rem; font-weight: 500;
-          font-family: 'Inter', sans-serif;
-        }
-        .xr-lightbox-close {
-          background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
-          color: white; border-radius: 8px; padding: 6px 14px;
-          cursor: pointer; font-size: 0.82rem; font-weight: 600;
-          transition: background 0.18s;
-        }
-        .xr-lightbox-close:hover { background: rgba(255,255,255,0.2); }
-        .xr-lightbox-actions {
-          margin-top: 14px; display: flex; gap: 10px;
-        }
-        .xr-lightbox-btn {
-          background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3);
-          color: var(--app-accent, #06b6d4); border-radius: 8px; padding: 8px 18px;
-          cursor: pointer; font-size: 0.84rem; font-weight: 600;
-          font-family: 'Inter', sans-serif;
-          transition: all 0.18s;
-        }
-        .xr-lightbox-btn:hover { background: rgba(6,182,212,0.25); }
-
-        /* Toast */
-        .xr-toast {
-          position: fixed; top: 84px; left: 50%; transform: translateX(-50%);
-          display: flex; align-items: center; gap: 10px;
-          padding: 12px 20px; border-radius: 10px;
-          font-size: 0.87rem; font-weight: 500; z-index: 9999;
-          background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3);
-          color: #f87171; white-space: nowrap; max-width: 90vw;
-          box-shadow: 0 8px 32px rgba(0,0,0,0.2);
-          animation: toastSlideIn 0.3s cubic-bezier(0.16,1,0.3,1) both;
-          font-family: 'Inter', sans-serif;
-        }
-        @keyframes toastSlideIn {
-          from { opacity: 0; transform: translateX(-50%) translateY(-12px); }
-          to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-        }
-
-        /* Thumbnail hover caret */
-        .xr-thumb-wrap { position: relative; cursor: zoom-in; border-radius: 0.75rem; overflow: hidden; border: 1px solid var(--app-border); }
-        .xr-thumb-overlay {
-          position: absolute; inset: 0;
-          background: rgba(6,182,212,0.1);
-          display: flex; align-items: center; justify-content: center;
-          opacity: 0; transition: opacity 0.2s;
-          font-size: 1.1rem; color: white; font-weight: 600; gap: 8px;
-          font-family: 'Inter', sans-serif;
-        }
-        .xr-thumb-wrap:hover .xr-thumb-overlay { opacity: 1; }
-        .xr-zoom-badge {
-          background: rgba(0,0,0,0.55); padding: 6px 12px; border-radius: 6px;
-          display: flex; align-items: center; gap: 6px; backdrop-filter: blur(4px);
-          border: 1px solid rgba(6,182,212,0.3);
-        }
-      `}</style>
-
-      {/* Error toast */}
-      {toast && (
-        <div className="xr-toast">
-          ⚠️ {toast}
+    <div>
+      {lightbox && (
+        <div className="ed-modal-overlay" onClick={() => setLightbox(null)}>
+          <div
+            style={{ width: 'min(960px, 94vw)', display: 'flex', flexDirection: 'column', gap: '14px' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#f1eee6', fontFamily: 'var(--mono)', fontSize: '11px' }}>
+              <span>{lightbox.label}</span>
+              <button type="button" className="ed-btn ed-btn--sm" onClick={() => setLightbox(null)}>
+                Close (Esc)
+              </button>
+            </div>
+            <img
+              src={lightbox.url}
+              alt={lightbox.label}
+              style={{ width: '100%', maxHeight: '78svh', objectFit: 'contain', background: '#000', border: '1px solid #f1eee6' }}
+            />
+            <div>
+              <button
+                type="button"
+                className="ed-btn ed-btn--sm"
+                onClick={() => {
+                  const link = document.createElement('a');
+                  link.href = lightbox.url;
+                  link.download = `${lightbox.label.replace(/\s/g, '_')}.jpg`;
+                  link.click();
+                }}
+              >
+                Download Image ↓
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Lightbox */}
-      {lightbox && (
-        <div className="xr-lightbox-overlay" onClick={() => setLightbox(null)}>
-          <div className="xr-lightbox-bar" onClick={e => e.stopPropagation()}>
-            <span>🔍 {lightbox.label}</span>
-            <button className="xr-lightbox-close" onClick={() => setLightbox(null)}>✕ Close (Esc)</button>
+      <section className="page-intro">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
+          <div>
+            <p className="section-number">
+              Radiograph archive · {xrays.length} record{xrays.length !== 1 ? 's' : ''}
+            </p>
+            <h1>Patient X-Rays.</h1>
           </div>
-          <img
-            src={lightbox.url}
-            alt={lightbox.label}
-            className="xr-lightbox-img"
-            onClick={e => e.stopPropagation()}
-          />
-          <div className="xr-lightbox-actions" onClick={e => e.stopPropagation()}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <button type="button" className="ed-btn ed-btn--ghost" onClick={() => navigate(-1)}>
+              <span>← Back</span>
+            </button>
             <button
-              className="xr-lightbox-btn"
-              onClick={() => {
-                const link = document.createElement('a');
-                link.href = lightbox.url;
-                link.download = `${lightbox.label.replace(/\s/g, '_')}.jpg`;
-                link.click();
-              }}
+              type="button"
+              className="ed-btn"
+              onClick={() => navigate('/CompareXrays', { state: { clinicId } })}
             >
-              ⬇ Download Image
+              <span>Compare Scans</span>
+              <span aria-hidden="true">↗</span>
             </button>
           </div>
         </div>
-      )}
+      </section>
 
-      <div style={{ maxWidth: '56rem', margin: '0 auto' }}>
-
-        {/* Header */}
-        <div style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <button className="app-btn app-btn-secondary" onClick={() => navigate(-1)} style={{ flexShrink: 0 }}>
-            ← Back
-          </button>
-          <button
-            className="app-btn app-btn-secondary"
-            onClick={() => navigate('/CompareXrays', { state: { clinicId } })}
-            style={{ flexShrink: 0, borderColor: 'var(--app-accent)', color: 'var(--app-accent)' }}
-          >
-            🩻 Compare Scans
-          </button>
-          <h2 style={{
-            fontFamily: "'Inter', sans-serif", fontSize: 'clamp(1.2rem, 2.5vw, 1.5rem)',
-            fontWeight: 700, color: 'var(--app-text)', margin: 0, flex: 1,
-          }}>
-            Patient X-Rays
-            <span style={{ marginLeft: '0.75rem', fontSize: '0.8rem', color: 'var(--app-muted)', fontWeight: 400 }}>
-              {xrays.length} record{xrays.length !== 1 ? 's' : ''}
-            </span>
-          </h2>
-        </div>
-
-        {/* X-Ray cards */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      <div className="ed-shell" style={{ padding: '40px 0 96px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: '20px' }}>
           {xrays.map((xray, idx) => (
-            <div key={xray._id} className={`app-card anim-fade-up stagger-${(idx % 6) + 1}`}>
-
-              {/* Card header */}
-              <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <span style={{ fontWeight: 700, color: 'var(--app-text)', fontSize: '0.95rem' }}>
-                  📋 X-Ray #{idx + 1}
-                </span>
+            <article key={xray._id} className="ed-card" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="section-number" style={{ margin: 0 }}>Scan #{idx + 1}</span>
                 {xray.xrayDate && (
-                  <span style={{ fontSize: '0.78rem', color: 'var(--app-muted)', fontFamily: 'monospace' }}>
+                  <span style={{ fontFamily: 'var(--mono)', fontSize: '10px', color: 'var(--muted)' }}>
                     {new Date(xray.xrayDate).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}
                   </span>
                 )}
               </div>
 
-              {/* Image — click to lightbox, button to open AI viewer */}
               {xray.imageUrl ? (
                 <div
-                  className="xr-thumb-wrap"
                   onClick={() => setLightbox({ url: xray.imageUrl, label: `X-Ray #${idx + 1}` })}
-                  title="Click to enlarge"
+                  style={{ border: '1px solid var(--ink)', background: '#090908', cursor: 'zoom-in', overflow: 'hidden' }}
                 >
                   <img
                     src={xray.imageUrl}
                     alt={`X-Ray #${idx + 1}`}
-                    style={{ width: '100%', objectFit: 'contain', maxHeight: '28rem', background: '#000', display: 'block' }}
+                    style={{ width: '100%', height: '280px', objectFit: 'contain' }}
                   />
-                  <div className="xr-thumb-overlay">
-                    <div className="xr-zoom-badge">
-                      🔎 Click to Enlarge
-                    </div>
-                  </div>
                 </div>
               ) : (
-                <div style={{
-                  height: '10rem', borderRadius: '0.75rem', background: 'var(--app-surface-2)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--app-muted)',
-                }}>Image unavailable</div>
+                <div style={{ height: '200px', border: '1px solid var(--line)', display: 'grid', placeItems: 'center', fontFamily: 'var(--mono)', fontSize: '11px' }}>
+                  Image unavailable
+                </div>
               )}
 
-              {/* Detection findings */}
               {xray.detectionResult && xray.detectionResult.length > 0 && (
-                <div style={{ marginTop: '1rem' }}>
-                  <p style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--app-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '0.5rem' }}>
+                <div>
+                  <span className="section-number" style={{ marginBottom: '8px', display: 'block' }}>
                     AI Findings ({xray.detectionResult.length})
-                  </p>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                    {Array.from(new Set(xray.detectionResult.map(d => d.label))).map(label => (
-                      <span key={label} className="app-badge app-badge-accent">{label}</span>
+                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {Array.from(new Set(xray.detectionResult.map((d) => d.label))).map((label) => (
+                      <span key={label} className="ed-badge">{label}</span>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Doctor comment */}
               {xray.detectionComment && (
-                <div className="app-info-item" style={{ marginTop: '1rem' }}>
-                  <div className="app-info-label">Doctor's Note</div>
-                  <div className="app-info-value">{xray.detectionComment}</div>
+                <div style={{ padding: '12px', borderLeft: '2px solid var(--ink)', background: 'var(--bone)', fontSize: '13px' }}>
+                  <span className="section-number" style={{ marginBottom: '4px', display: 'block' }}>Doctor’s Note</span>
+                  {xray.detectionComment}
                 </div>
               )}
 
-              {/* Actions */}
-              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: 'auto' }}>
                 <button
-                  className="app-btn app-btn-primary app-btn-sm"
+                  type="button"
+                  className="ed-btn ed-btn--sm"
                   style={{ flex: 1 }}
                   onClick={() => navigate('/DisplayDetection', { state: { xray } })}
                 >
-                  🔍 Open in AI Viewer
+                  <span>Open AI Viewer</span>
+                  <span aria-hidden="true">↗</span>
                 </button>
                 <button
-                  className="app-btn app-btn-secondary app-btn-sm"
+                  type="button"
+                  className="ed-btn ed-btn--ghost ed-btn--sm"
                   style={{ flex: 1 }}
                   onClick={() => downloadPDF(xray, idx)}
                 >
-                  📄 Download PDF
+                  <span>PDF Report</span>
+                  <span aria-hidden="true">↓</span>
                 </button>
-                {xray.imageUrl && (
-                  <button
-                    className="app-btn app-btn-secondary app-btn-sm"
-                    style={{ flexShrink: 0 }}
-                    onClick={() => setLightbox({ url: xray.imageUrl, label: `X-Ray #${idx + 1}` })}
-                    title="View full image"
-                  >
-                    🔎
-                  </button>
-                )}
                 <button
-                  className="app-btn app-btn-danger app-btn-sm"
+                  type="button"
+                  className="ed-btn ed-btn--danger ed-btn--sm"
                   onClick={() => setConfirmDelete(xray)}
                   disabled={deletingId === xray._id}
-                  style={{ flexShrink: 0 }}
                 >
-                  🗑
+                  Delete
                 </button>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       </div>
 
-      {/* Delete confirmation modal */}
       {confirmDelete && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'var(--app-overlay)',
-          backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center',
-          justifyContent: 'center', zIndex: 9999, padding: '1rem',
-        }}>
-          <div className="app-card anim-scale-in" style={{ maxWidth: '22rem', width: '100%', textAlign: 'center' }}>
-            <div style={{ fontSize: '3rem', marginBottom: '0.75rem' }}>🗑️</div>
-            <h3 style={{ fontFamily: "'Inter', sans-serif", fontWeight: 700, color: 'var(--app-text)', margin: '0 0 0.5rem' }}>
-              Delete this X-Ray?
-            </h3>
-            <p style={{ color: 'var(--app-muted)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
-              This X-ray and its AI analysis will be <strong style={{ color: 'var(--app-text)' }}>permanently deleted</strong>. This cannot be undone.
+        <div className="ed-modal-overlay">
+          <div className="ed-modal">
+            <p className="section-number" style={{ color: 'var(--red)' }}>Destructive action</p>
+            <h3 style={{ margin: '0 0 12px', fontSize: '28px', letterSpacing: '-0.04em' }}>Delete X-Ray?</h3>
+            <p style={{ margin: '0 0 24px', color: 'var(--ink-soft)', fontSize: '15px' }}>
+              This radiograph and its AI analysis will be permanently deleted.
             </p>
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
-              <button className="app-btn app-btn-secondary" onClick={() => setConfirmDelete(null)}>Cancel</button>
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+              <button type="button" className="ed-btn ed-btn--ghost" onClick={() => setConfirmDelete(null)}>
+                Cancel
+              </button>
               <button
-                className="app-btn app-btn-danger"
+                type="button"
+                className="ed-btn ed-btn--danger"
                 onClick={() => handleDeleteXray(confirmDelete)}
                 disabled={deletingId !== null}
               >
-                {deletingId ? 'Deleting…' : 'Delete'}
+                {deletingId ? 'Deleting…' : 'Confirm Delete'}
               </button>
             </div>
           </div>

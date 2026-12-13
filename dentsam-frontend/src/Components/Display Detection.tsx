@@ -1,10 +1,11 @@
-import axios from "axios";
+import axios from 'axios';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { useForm } from "react-hook-form";
+import { useForm } from 'react-hook-form';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { apiUrl } from '../config/api';
 import { CLASS_DATA, getRec } from '../config/constants';
-
+import Odontogram from './Odontogram';
 
 interface Detection {
   box: number[];
@@ -18,29 +19,38 @@ function DisplayDetection() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // xray is passed via navigate('/DisplayDetection', { state: { xray: {...} } })
   const xray = (location.state as any)?.xray || null;
 
   const baseURL = apiUrl(`/api/dentists/xrays/${xray?._id}/comments`);
-  const { register, handleSubmit, formState: { errors }, reset } = useForm();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    reset,
+  } = useForm();
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
   const [viewMode, setViewMode] = useState<'box' | 'mask' | 'combined'>('combined');
-  const [minConf, setMinConf] = useState(0); // 0–100 percentage threshold
+  const [minConf, setMinConf] = useState(0);
   const [copied, setCopied] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [taggedTeeth, setTaggedTeeth] = useState<string[]>([]);
+
+  const toggleTooth = (fdi: string) => {
+    setTaggedTeeth((prev) =>
+      prev.includes(fdi) ? prev.filter((t) => t !== fdi) : [...prev, fdi].sort()
+    );
+  };
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
-  // All hooks MUST be declared before any conditional return (React rules)
   const detections: Detection[] = useMemo(() => xray?.detectionResult || [], [xray?.detectionResult]);
 
-  // Filter detections by confidence threshold
   const visibleDetections = useMemo(
-    () => detections.filter(d => d.conf * 100 >= minConf),
+    () => detections.filter((d) => d.conf * 100 >= minConf),
     [detections, minConf]
   );
 
@@ -48,25 +58,19 @@ function DisplayDetection() {
     const canvas = canvasRef.current;
     const img = imgRef.current;
     if (!canvas || !img) return;
-
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
-
-    // Draw original image
     ctx.drawImage(img, 0, 0);
 
-    // Draw detections
     visibleDetections.forEach((item, i) => {
-      const data = CLASS_DATA[item.label] || { color: "#ffffff" };
+      const data = CLASS_DATA[item.label] || { color: '#ff3126' };
       const color = data.color;
       const [x1, y1, x2, y2] = item.box;
-
       ctx.save();
 
-      // --- MASK ---
       if ((viewMode === 'mask' || viewMode === 'combined') && item.mask && item.mask.length > 0) {
         ctx.beginPath();
         ctx.moveTo(item.mask[0][0], item.mask[0][1]);
@@ -74,14 +78,13 @@ function DisplayDetection() {
           ctx.lineTo(item.mask[j][0], item.mask[j][1]);
         }
         ctx.closePath();
-        ctx.fillStyle = color + "33";
+        ctx.fillStyle = color + '33';
         ctx.fill();
         ctx.lineWidth = 1;
         ctx.strokeStyle = color;
         ctx.stroke();
       }
 
-      // --- BOX ---
       if (viewMode === 'box' || viewMode === 'combined') {
         ctx.strokeStyle = color;
         ctx.lineWidth = i === selectedIndex ? 3 : 1.5;
@@ -90,27 +93,22 @@ function DisplayDetection() {
         ctx.setLineDash([]);
       }
 
-      // --- LABEL ---
-      ctx.font = "600 11px 'Inter', sans-serif";
+      ctx.font = "600 11px 'JetBrains Mono', monospace";
       const text = `${item.label} ${(item.conf * 100).toFixed(0)}%`;
-      const textWidth = ctx.measureText(text).width + 8;
-
+      const textWidth = ctx.measureText(text).width + 10;
       ctx.fillStyle = color;
       ctx.fillRect(x1, y1 - 20, textWidth, 20);
-
-      ctx.fillStyle = "#fff";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, x1 + 4, y1 - 10);
-
+      ctx.fillStyle = '#fff';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x1 + 5, y1 - 10);
       ctx.restore();
     });
   }, [visibleDetections, viewMode, selectedIndex]);
 
   useEffect(() => {
     if (!xray?.imageUrl) return;
-
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    img.crossOrigin = 'anonymous';
     img.src = xray.imageUrl;
     img.onload = () => {
       imgRef.current = img;
@@ -122,7 +120,6 @@ function DisplayDetection() {
     drawCanvas();
   }, [viewMode, selectedIndex, minConf, drawCanvas]);
 
-  // Fullscreen handler
   const handleFullscreen = useCallback(() => {
     const el = canvasWrapRef.current;
     if (!el) return;
@@ -139,57 +136,65 @@ function DisplayDetection() {
     return () => document.removeEventListener('fullscreenchange', handler);
   }, []);
 
-  // Guard: if navigated here without data, show friendly message
-  // (declared AFTER all hooks to avoid rules-of-hooks violation)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === '1') setViewMode('box');
+      else if (e.key === '2') setViewMode('mask');
+      else if (e.key === '3') setViewMode('combined');
+      else if (e.key.toLowerCase() === 'f') handleFullscreen();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handleFullscreen]);
+
   if (!xray) {
     return (
-      <div style={{
-        display: 'flex', flexDirection: 'column', alignItems: 'center',
-        justifyContent: 'center', minHeight: 'calc(100dvh - var(--navbar-h))',
-        background: 'var(--app-bg)', gap: '1rem', padding: '2rem'
-      }}>
-        <p style={{ color: 'var(--app-muted)', fontSize: '1rem' }}>
-          No X-ray data available. Please view X-rays from a patient record.
-        </p>
-        <button className="app-btn app-btn-primary" onClick={() => navigate('/ViewPatient')}>
-          ← Back to Patient Search
-        </button>
+      <div className="ed-page" style={{ display: 'grid', placeItems: 'center' }}>
+        <div className="empty-state" style={{ maxWidth: '480px' }}>
+          <p>No X-ray data available. Open a radiograph from a patient record.</p>
+          <button type="button" className="ed-btn" onClick={() => navigate('/ViewPatient')}>
+            <span>← Back to Patient Search</span>
+          </button>
+        </div>
       </div>
     );
   }
 
-  // ==========================================
-  // COMMENT SUBMIT
-  // ==========================================
   async function onSubmit(data: any) {
     setLoading(true);
     setSaved(false);
     const token = localStorage.getItem('token') || sessionStorage.getItem('token');
     const authToken = token?.startsWith('Bearer ') ? token : `Bearer ${token}`;
-    const config = {
-      headers: { authorization: authToken || '' },
-    };
     try {
-      await axios.post(baseURL, data, config);
+      const payload = {
+        ...data,
+        comment:
+          taggedTeeth.length > 0
+            ? `${data.comment}\n[Tagged FDI Teeth: ${taggedTeeth.map((t) => `#${t}`).join(', ')}]`
+            : data.comment,
+      };
+      await axios.post(baseURL, payload, { headers: { authorization: authToken || '' } });
       setSaved(true);
       reset();
+      toast.success('Clinical comment saved.');
     } catch (err: any) {
-      alert(err.response?.data?.error || 'Something went wrong!');
+      toast.error(err.response?.data?.error || 'Failed to save comment.');
     } finally {
       setLoading(false);
     }
   }
 
-  // Count findings by label (from visible detections only)
   const findingCounts: Record<string, number> = {};
-  visibleDetections.forEach(d => {
+  visibleDetections.forEach((d) => {
     findingCounts[d.label] = (findingCounts[d.label] || 0) + 1;
   });
 
   const selectedDetection = selectedIndex >= 0 ? visibleDetections[selectedIndex] : null;
   const selectedData = selectedDetection ? CLASS_DATA[selectedDetection.label] : null;
 
-  // Copy feature data to clipboard
   const handleCopyFeatures = () => {
     if (!selectedDetection?.features) return;
     const text = Object.entries(selectedDetection.features)
@@ -202,307 +207,290 @@ function DisplayDetection() {
   };
 
   return (
-    <div className="detect-container">
-
-      {/* Page Header */}
-      <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-        <h2 style={{ fontSize: 'clamp(1.4rem, 3vw, 2rem)', fontWeight: 700, color: 'var(--app-text)', margin: 0 }}>
-          🦷 Detection Results
-        </h2>
-        <p style={{ color: 'var(--app-muted)', marginTop: '0.4rem', fontSize: '0.9rem' }}>
-          AI-powered dental X-ray analysis
-          {detections.length > 0 && (
-            <span style={{ marginLeft: '0.5rem', color: 'var(--app-accent)', fontWeight: 600 }}>
-              · {visibleDetections.length} of {detections.length} findings shown
-            </span>
-          )}
-        </p>
-      </div>
-
-      {/* Main layout */}
-      <div style={{
-        display: 'flex', gap: '1.25rem',
-        maxWidth: '1400px', margin: '0 auto',
-        flexWrap: 'wrap', alignItems: 'flex-start',
-      }}>
-
-        {/* ── LEFT PANEL ── */}
-        <div style={{ flex: '1 1 600px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-
-          {/* X-Ray Canvas Card */}
-          <div className="detect-card">
-            <div className="detect-card-header">
-              <span style={{ color: 'var(--app-text)', fontWeight: 600, fontSize: '0.88rem' }}>
-                📷 X-Ray Analysis
-              </span>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                {/* View mode toggle */}
-                <div style={{ display: 'flex' }}>
-                  <button className={`detect-mode-btn${viewMode === 'box' ? ' active' : ''}`} onClick={() => setViewMode('box')}>☐ Box</button>
-                  <button className={`detect-mode-btn${viewMode === 'mask' ? ' active' : ''}`} onClick={() => setViewMode('mask')}>◇ Mask</button>
-                  <button className={`detect-mode-btn${viewMode === 'combined' ? ' active' : ''}`} onClick={() => setViewMode('combined')}>⊞ Both</button>
-                </div>
-
-                {/* Fullscreen button */}
-                <button
-                  className="fullscreen-btn"
-                  onClick={handleFullscreen}
-                  title={isFullscreen ? 'Exit fullscreen' : 'View fullscreen'}
-                  aria-label="Toggle fullscreen"
-                >
-                  {isFullscreen ? (
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="14" height="14">
-                      <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 0 2-2h3M3 16h3a2 2 0 0 0 2 2v3"/>
-                    </svg>
-                  ) : (
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="14" height="14">
-                      <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
-                    </svg>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Confidence slider bar */}
-            <div style={{ padding: '0.6rem 1rem', borderBottom: '1px solid var(--app-border)', background: 'var(--app-surface-2)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span style={{ fontSize: '0.72rem', color: 'var(--app-muted)', fontWeight: 600, whiteSpace: 'nowrap', fontFamily: 'monospace' }}>
-                MIN CONF
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={minConf}
-                onChange={e => {
-                  const v = Number(e.target.value);
-                  setMinConf(v);
-                  setSelectedIndex(-1);
-                  // Update CSS custom property for slider fill
-                  e.target.style.setProperty('--conf-pct', `${v}%`);
-                }}
-                className="conf-slider"
-                style={{ '--conf-pct': `${minConf}%` } as React.CSSProperties}
-                aria-label="Minimum confidence threshold"
-              />
-              <span style={{
-                fontSize: '0.75rem', fontWeight: 700, fontFamily: 'monospace',
-                color: 'var(--app-accent)', minWidth: '2.5rem', textAlign: 'right'
-              }}>
-                {minConf}%
-              </span>
-            </div>
-
-            <div className="detect-card-body" ref={canvasWrapRef} style={{
-              background: 'var(--app-bg)',
-              ...(isFullscreen ? { position: 'fixed', inset: 0, zIndex: 9999, background: '#000', padding: '2rem' } : {})
-            }}>
-              {xray?.imageUrl ? (
-                <canvas
-                  ref={canvasRef}
-                  onClick={(e) => {
-                    const canvas = canvasRef.current;
-                    if (!canvas) return;
-                    const rect = canvas.getBoundingClientRect();
-                    const scaleX = canvas.width / rect.width;
-                    const scaleY = canvas.height / rect.height;
-                    const x = (e.clientX - rect.left) * scaleX;
-                    const y = (e.clientY - rect.top) * scaleY;
-
-                    for (let i = visibleDetections.length - 1; i >= 0; i--) {
-                      const [bx1, by1, bx2, by2] = visibleDetections[i].box;
-                      if (x >= bx1 && x <= bx2 && y >= by1 && y <= by2) {
-                        setSelectedIndex(i);
-                        return;
-                      }
-                    }
-                    setSelectedIndex(-1);
-                  }}
-                  style={{ maxWidth: '100%', maxHeight: '500px', objectFit: 'contain', borderRadius: '8px', cursor: 'crosshair' }}
-                />
-              ) : (
-                <div style={{ textAlign: 'center', padding: '60px' }}>
-                  <div style={{ fontSize: '3rem', marginBottom: '12px' }}>📷</div>
-                  <p style={{ color: 'var(--app-muted)' }}>No X-Ray image loaded</p>
-                </div>
-              )}
-            </div>
+    <div className="ed-page">
+      <div className="ed-shell">
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-end',
+            flexWrap: 'wrap',
+            gap: '16px',
+            paddingBottom: '24px',
+            borderBottom: '1px solid var(--line)',
+            marginBottom: '24px',
+          }}
+        >
+          <div>
+            <p className="section-number" style={{ marginBottom: '8px' }}>
+              Saved scan inspection · {visibleDetections.length} / {detections.length} findings
+            </p>
+            <h1 style={{ margin: 0, fontSize: 'clamp(34px, 4.5vw, 56px)', fontWeight: 560, letterSpacing: '-0.055em', lineHeight: 0.92 }}>
+              Detection Results.
+            </h1>
           </div>
-
-          {/* Findings List */}
-          {visibleDetections.length > 0 && (
-            <div className="detect-panel">
-              <h4 style={{ color: 'var(--app-muted)', fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', margin: '0 0 10px', letterSpacing: '0.06em' }}>
-                🔍 Detected Conditions ({visibleDetections.length})
-              </h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                {visibleDetections.map((d, i) => {
-                  const data = CLASS_DATA[d.label] || { color: '#fff' };
-                  return (
-                    <div
-                      key={i}
-                      className={`detect-finding-row${selectedIndex === i ? ' selected' : ''}`}
-                      onClick={() => setSelectedIndex(i)}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: data.color, display: 'inline-block', flexShrink: 0 }} />
-                        <span style={{ color: 'var(--app-text)', fontWeight: 500, fontSize: '0.875rem' }}>{d.label}</span>
-                      </div>
-                      <span style={{
-                        background: data.color + '22', color: data.color,
-                        padding: '2px 10px', borderRadius: '20px',
-                        fontSize: '0.72rem', fontWeight: 700,
-                      }}>
-                        {(d.conf * 100).toFixed(0)}%
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Empty / healthy state */}
-          {visibleDetections.length === 0 && xray && (
-            <div className="detect-panel" style={{ textAlign: 'center', padding: '1.5rem' }}>
-              <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>✅</div>
-              <p style={{ color: 'var(--app-success)', fontWeight: 600, margin: 0 }}>
-                {minConf > 0
-                  ? `No findings above ${minConf}% confidence. Try lowering the threshold.`
-                  : 'No dental anomalies detected — Healthy!'}
-              </p>
-            </div>
-          )}
+          <button type="button" className="ed-btn ed-btn--ghost ed-btn--sm" onClick={() => navigate(-1)}>
+            <span>← Back</span>
+          </button>
         </div>
 
-        {/* ── RIGHT PANEL ── */}
-        <div style={{ flex: '1 1 340px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-
-          {/* Selected Detection Detail */}
-          {selectedDetection && selectedData && (
-            <div className="detect-detail-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ width: '14px', height: '14px', borderRadius: '50%', background: selectedData.color, display: 'inline-block' }} />
-                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--app-text)' }}>
-                    {selectedDetection.label}
-                  </h3>
-                </div>
-                <span style={{
-                  background: 'var(--app-surface-2)', border: '1px solid var(--app-border)',
-                  padding: '4px 12px', borderRadius: '8px', fontSize: '0.875rem',
-                  fontWeight: 700, color: selectedData.color, fontFamily: 'monospace',
-                }}>
-                  {(selectedDetection.conf * 100).toFixed(1)}%
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--app-border)', fontSize: '0.875rem' }}>
-                <span style={{ color: 'var(--app-muted)' }}>Severity</span>
-                <span style={{ fontWeight: 700, color: selectedData.color }}>{selectedData.sev}</span>
-              </div>
-
-              <div style={{ padding: '8px 0', fontSize: '0.875rem' }}>
-                <span style={{ color: 'var(--app-muted)', display: 'block', marginBottom: '6px' }}>Clinical Suggestion</span>
-                <p style={{ color: 'var(--app-text-secondary)', margin: 0, lineHeight: 1.6 }}>{getRec(selectedData, selectedDetection.conf)}</p>
-              </div>
-
-              {/* Feature Analysis */}
-              {selectedDetection.features && (
-                <div className="detect-features-box">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ color: 'var(--app-muted)', fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                      Feature Analysis
-                    </span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', alignItems: 'start' }}>
+          {/* LEFT: CANVAS + DETECTIONS */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ border: '1px solid var(--ink)', background: '#090908', color: '#f1eee6' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  padding: '12px 16px',
+                  borderBottom: '1px solid rgba(241,238,230,0.18)',
+                  fontFamily: 'var(--mono)',
+                  fontSize: '10px',
+                  textTransform: 'uppercase',
+                }}
+              >
+                <span>X-Ray Overlay</span>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {(['box', 'mask', 'combined'] as const).map((m) => (
                     <button
-                      onClick={handleCopyFeatures}
-                      title="Copy features to clipboard"
+                      key={m}
+                      type="button"
+                      onClick={() => setViewMode(m)}
                       style={{
-                        background: 'none', border: 'none', cursor: 'pointer',
-                        color: copied ? 'var(--app-success)' : 'var(--app-muted)',
-                        fontSize: '0.72rem', fontWeight: 600, padding: '2px 6px',
-                        borderRadius: '4px', transition: 'color 0.2s',
-                        fontFamily: 'monospace',
+                        padding: '5px 10px',
+                        border: '1px solid rgba(241,238,230,0.3)',
+                        background: viewMode === m ? '#f1eee6' : 'transparent',
+                        color: viewMode === m ? '#11110f' : '#f1eee6',
+                        fontFamily: 'var(--mono)',
+                        fontSize: '10px',
+                        textTransform: 'uppercase',
+                        cursor: 'pointer',
                       }}
                     >
-                      {copied ? '✓ Copied' : '⧉ Copy'}
+                      {m}
                     </button>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', fontSize: '0.72rem' }}>
-                    {Object.entries(selectedDetection.features).map(([key, val]) => (
-                      <div key={key} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--app-border)' }}>
-                        <span style={{ color: 'var(--app-muted)' }}>{key}</span>
-                        <span style={{ color: 'var(--app-text)', fontFamily: 'monospace' }}>{val}</span>
-                      </div>
-                    ))}
-                  </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={handleFullscreen}
+                    style={{
+                      padding: '5px 10px',
+                      border: '1px solid rgba(241,238,230,0.3)',
+                      background: 'transparent',
+                      color: '#f1eee6',
+                      fontFamily: 'var(--mono)',
+                      fontSize: '10px',
+                      textTransform: 'uppercase',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {isFullscreen ? 'Exit' : 'Fullscreen'}
+                  </button>
                 </div>
-              )}
+              </div>
+
+              <div
+                style={{
+                  padding: '10px 16px',
+                  borderBottom: '1px solid rgba(241,238,230,0.14)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  fontFamily: 'var(--mono)',
+                  fontSize: '10px',
+                }}
+              >
+                <span>MIN CONF</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={minConf}
+                  onChange={(e) => {
+                    setMinConf(Number(e.target.value));
+                    setSelectedIndex(-1);
+                  }}
+                  style={{ flex: 1, accentColor: 'var(--red)' }}
+                />
+                <span>{minConf}%</span>
+              </div>
+
+              <div
+                ref={canvasWrapRef}
+                style={{
+                  padding: '16px',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  background: '#090908',
+                  ...(isFullscreen ? { position: 'fixed', inset: 0, zIndex: 9999 } : {}),
+                }}
+              >
+                {xray?.imageUrl ? (
+                  <canvas
+                    ref={canvasRef}
+                    onClick={(e) => {
+                      const canvas = canvasRef.current;
+                      if (!canvas) return;
+                      const rect = canvas.getBoundingClientRect();
+                      const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+                      const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+                      for (let i = visibleDetections.length - 1; i >= 0; i--) {
+                        const [bx1, by1, bx2, by2] = visibleDetections[i].box;
+                        if (x >= bx1 && x <= bx2 && y >= by1 && y <= by2) {
+                          setSelectedIndex(i);
+                          return;
+                        }
+                      }
+                      setSelectedIndex(-1);
+                    }}
+                    style={{ maxWidth: '100%', maxHeight: '500px', objectFit: 'contain', cursor: 'crosshair' }}
+                  />
+                ) : (
+                  <p style={{ padding: '48px 0', fontFamily: 'var(--mono)', fontSize: '11px' }}>
+                    No X-ray image available
+                  </p>
+                )}
+              </div>
             </div>
-          )}
 
-          {/* Doctor's Comment */}
-          <div className="detect-comment-card">
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--app-text)', margin: 0 }}>
-              💬 Doctor's Comment
-            </h3>
-            <p style={{ color: 'var(--app-muted)', fontSize: '0.8rem', marginTop: '6px', marginBottom: '1.25rem' }}>
-              Add your diagnosis and recommendations
-            </p>
-
-            <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--app-muted)', marginBottom: '8px' }}>
-                Comment
-              </label>
-              <textarea
-                className="detect-textarea"
-                placeholder="Enter your diagnosis, observations, and treatment recommendations..."
-                rows={5}
-                style={{ borderColor: errors.comment ? 'var(--app-danger)' : undefined }}
-                {...register("comment", { required: "Comment is required" })}
-              />
-              {errors.comment && (
-                <span style={{ color: 'var(--app-danger)', fontSize: '0.8rem', marginTop: '4px', display: 'block' }}>
-                  ⚠️ {errors.comment.message as string}
-                </span>
-              )}
-            </div>
-
-            <button className="detect-save-btn" onClick={handleSubmit(onSubmit)} disabled={loading}>
-              {loading ? '⏳ Saving...' : '💾 Save Comment'}
-            </button>
-
-            {saved && (
-              <div className="detect-success-box">
-                ✅ Comment saved successfully!
+            {visibleDetections.length > 0 ? (
+              <div className="ed-card">
+                <p className="section-number" style={{ marginBottom: '12px' }}>
+                  Detected Conditions ({visibleDetections.length})
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {visibleDetections.map((d, i) => {
+                    const data = CLASS_DATA[d.label] || { color: '#ff3126' };
+                    const selected = selectedIndex === i;
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setSelectedIndex(i)}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '10px 14px',
+                          border: '1px solid ' + (selected ? 'var(--ink)' : 'var(--line)'),
+                          background: selected ? 'var(--ink)' : 'var(--bone)',
+                          color: selected ? 'var(--bone)' : 'var(--ink)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', fontWeight: 600 }}>
+                          <span style={{ width: 9, height: 9, borderRadius: '50%', background: data.color }} />
+                          {d.label}
+                        </span>
+                        <span style={{ fontFamily: 'var(--mono)', fontSize: '11px' }}>
+                          {(d.conf * 100).toFixed(0)}%
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="ed-card" style={{ textAlign: 'center' }}>
+                <p style={{ margin: 0, fontFamily: 'var(--mono)', fontSize: '11px' }}>
+                  {minConf > 0
+                    ? `No findings above ${minConf}% threshold.`
+                    : 'No dental anomalies detected — Healthy.'}
+                </p>
               </div>
             )}
           </div>
 
-          {/* Summary Stats */}
-          {visibleDetections.length > 0 && (
-            <div className="detect-stats-card">
-              <h4 style={{ color: 'var(--app-muted)', fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase', margin: '0 0 10px', letterSpacing: '0.05em' }}>
-                Summary
-              </h4>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {Object.entries(findingCounts).map(([label, count]) => {
-                  const data = CLASS_DATA[label] || { color: '#fff' };
-                  return (
-                    <div key={label} style={{
-                      display: 'flex', alignItems: 'center', gap: '6px',
-                      background: data.color + '15', border: `1px solid ${data.color}33`,
-                      borderRadius: '20px', padding: '4px 12px',
-                    }}>
-                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: data.color }} />
-                      <span style={{ fontSize: '0.72rem', color: data.color, fontWeight: 600 }}>{label}: {count}</span>
+          {/* RIGHT: DETAIL + DOCTOR COMMENT */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {selectedDetection && selectedData && (
+              <div className="ed-card" style={{ borderColor: 'var(--ink)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                  <h3 style={{ margin: 0, fontSize: '22px', letterSpacing: '-0.03em' }}>{selectedDetection.label}</h3>
+                  <span className="ed-badge">{(selectedDetection.conf * 100).toFixed(1)}%</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', fontFamily: 'var(--mono)', fontSize: '11px' }}>
+                  <span>SEVERITY</span>
+                  <strong style={{ color: selectedData.color }}>{selectedData.sev}</strong>
+                </div>
+                <p style={{ margin: '14px 0 0', fontSize: '14px', color: 'var(--ink-soft)', lineHeight: 1.5 }}>
+                  {getRec(selectedData, selectedDetection.conf)}
+                </p>
+
+                {selectedDetection.features && (
+                  <div style={{ marginTop: '18px', paddingTop: '14px', borderTop: '1px solid var(--line)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <span className="section-number" style={{ margin: 0 }}>ROI Feature Telemetry</span>
+                      <button
+                        type="button"
+                        onClick={handleCopyFeatures}
+                        style={{ background: 'none', border: 0, cursor: 'pointer', fontFamily: 'var(--mono)', fontSize: '10px', textDecoration: 'underline' }}
+                      >
+                        {copied ? 'Copied' : 'Copy'}
+                      </button>
                     </div>
-                  );
-                })}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontFamily: 'var(--mono)', fontSize: '10px' }}>
+                      {Object.entries(selectedDetection.features).map(([k, v]) => (
+                        <div key={k} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--line-soft)', paddingBottom: '4px' }}>
+                          <span style={{ color: 'var(--muted)' }}>{k}</span>
+                          <span>{v}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
+            )}
+
+            <div className="ed-card">
+              <Odontogram
+                selectedTeeth={taggedTeeth}
+                onToggleTooth={toggleTooth}
+                onClear={() => setTaggedTeeth([])}
+              />
             </div>
-          )}
+
+            <div className="ed-card">
+              <p className="section-number" style={{ marginBottom: '10px' }}>Doctor’s Comment</p>
+              <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div>
+                  <label className="ed-label" htmlFor="dd-comment">Diagnosis &amp; Recommendations</label>
+                  <textarea
+                    id="dd-comment"
+                    className={`ed-textarea${errors.comment ? ' error' : ''}`}
+                    rows={5}
+                    placeholder="Enter clinical observations and treatment recommendations…"
+                    {...register('comment', { required: 'Comment is required' })}
+                  />
+                  {errors.comment && <span className="ed-error">{errors.comment.message as string}</span>}
+                </div>
+                <button type="submit" className="ed-btn" disabled={loading}>
+                  <span>{loading ? 'Saving…' : 'Save Comment'}</span>
+                  <span aria-hidden="true">↗</span>
+                </button>
+                {saved && (
+                  <div className="ed-alert ed-alert--success">Comment saved successfully.</div>
+                )}
+              </form>
+            </div>
+
+            {visibleDetections.length > 0 && (
+              <div className="ed-card">
+                <p className="section-number" style={{ marginBottom: '12px' }}>Summary Counts</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {Object.entries(findingCounts).map(([label, count]) => (
+                    <span key={label} className="ed-badge">
+                      {label}: {count}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

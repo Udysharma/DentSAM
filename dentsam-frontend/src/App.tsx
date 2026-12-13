@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Toaster } from 'sonner';
@@ -6,32 +6,82 @@ import { Toaster } from 'sonner';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import './App.css';
-import ImageUpload from './Components/Upload x-ray';
-import DisplayDetection from './Components/Display Detection';
-import NavBar from './Components/NavBar';
-import DoctorRegister from './Components/Doctor Register Form';
-import PatientRegister from './Components/Add Patient Form';
-import DoctorLogin from './Components/Doctor Login Form';
 import Home from './Components/Home ';
-import MainFunctionalities from './Components/Main Functionalities';
-import ViewPatient from './Components/View Patient';
-import AboutUs from './Components/AboutUs';
-import Feedback from './Components/Feedback';
-import OTP from './Components/OTP';
-import ViewXrays from './Components/Old X-Rays';
-import ForgotPassword from './Components/ForgotPassword';
+import NavBar from './Components/NavBar';
+import SiteFooter from './Components/SiteFooter';
 import Chatbot from './Components/Chatbot';
-import MyPatients from './Components/MyPatients';
-import Profile from './Components/Profile';
-import CompareXrays from './Components/CompareXrays';
-import CostAnalyzer from './Components/CostAnalyzer';
+import CommandPalette from './Components/CommandPalette';
 import ProtectedRoute from './Components/ProtectedRoute';
 import ErrorBoundary from './Components/ErrorBoundary';
+import api from './lib/axiosInstance';
 
-// ── Session key used to persist the pending-verification email ──
+// Route-level code splitting keeps jsPDF, html2canvas, and heavy canvases out of the initial bundle
+const ImageUpload = lazy(() => import('./Components/Upload x-ray'));
+const DisplayDetection = lazy(() => import('./Components/Display Detection'));
+const DoctorRegister = lazy(() => import('./Components/Doctor Register Form'));
+const PatientRegister = lazy(() => import('./Components/Add Patient Form'));
+const DoctorLogin = lazy(() => import('./Components/Doctor Login Form'));
+const MainFunctionalities = lazy(() => import('./Components/Main Functionalities'));
+const ViewPatient = lazy(() => import('./Components/View Patient'));
+const AboutUs = lazy(() => import('./Components/AboutUs'));
+const Feedback = lazy(() => import('./Components/Feedback'));
+const OTP = lazy(() => import('./Components/OTP'));
+const ViewXrays = lazy(() => import('./Components/Old X-Rays'));
+const ForgotPassword = lazy(() => import('./Components/ForgotPassword'));
+const MyPatients = lazy(() => import('./Components/MyPatients'));
+const Profile = lazy(() => import('./Components/Profile'));
+const CompareXrays = lazy(() => import('./Components/CompareXrays'));
+const CostAnalyzer = lazy(() => import('./Components/CostAnalyzer'));
+
 const EMAIL_SESSION_KEY = 'dentsam_pending_email';
 
-// ── Top progress bar that flashes on every route change ──
+function RouteFallback() {
+  return (
+    <div
+      style={{
+        minHeight: '60svh',
+        display: 'grid',
+        placeItems: 'center',
+        fontFamily: 'var(--mono)',
+        fontSize: '11px',
+        letterSpacing: '0.08em',
+        textTransform: 'uppercase',
+        color: 'var(--muted)',
+      }}
+    >
+      Loading view…
+    </div>
+  );
+}
+
+function ScrollReadingProgress() {
+  const [ratio, setRatio] = useState(0);
+
+  useEffect(() => {
+    let ticking = false;
+    const update = () => {
+      const max = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+      setRatio(Math.min(Math.max(window.scrollY / max, 0), 1));
+      ticking = false;
+    };
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    update();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  return (
+    <div className="reading-progress" aria-hidden="true">
+      <span style={{ transform: `scaleX(${ratio})` }} />
+    </div>
+  );
+}
+
 function NavProgressBar() {
   const location = useLocation();
   const [active, setActive] = useState(false);
@@ -49,33 +99,46 @@ function NavProgressBar() {
   );
 }
 
-// ── Page wrapper that fades/slides in on every route change ──
 function PageWrapper({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   return (
     <motion.div
       key={location.pathname}
-      initial={{ opacity: 0, y: 15 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -15 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
-      style={{ height: '100%' }}
+      exit={{ opacity: 0, y: -12 }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+      style={{ minHeight: '100%', display: 'flex', flexDirection: 'column' }}
     >
-      {children}
+      <div style={{ flex: 1 }}>
+        <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+      </div>
+      <SiteFooter />
     </motion.div>
   );
 }
 
 function ThemedToaster() {
   const { theme } = useTheme();
-  return <Toaster theme={theme as 'light'|'dark'|'system'} richColors position="bottom-right" closeButton />;
+  return (
+    <Toaster
+      theme={theme as 'light' | 'dark'}
+      position="bottom-right"
+      closeButton
+      toastOptions={{
+        style: {
+          borderRadius: '0px',
+          border: '1px solid var(--ink)',
+          background: 'var(--bone)',
+          color: 'var(--ink)',
+          fontFamily: 'var(--mono)',
+          fontSize: '11px',
+        },
+      }}
+    />
+  );
 }
 
-import api from './lib/axiosInstance';
-
-// ── Server Warmup Handler ───────────────────────────────────────────────────
-// Render Free Tier sleeps after 15m inactivity. Pinging /api/health on app load
-// wakes up the backend in parallel while the user navigates.
 function ServerWarmupHandler() {
   useEffect(() => {
     api.get('/api/health').catch(() => {
@@ -85,10 +148,6 @@ function ServerWarmupHandler() {
   return null;
 }
 
-// ── OAuth hash-token extractor ────────────────────────────────────────────────
-// The backend redirects to /MainFunctions#token=<jwt> (hash fragment).
-// Hash fragments are never sent to servers or logged, unlike query params.
-// This component reads the hash on mount, stores the token, and clears the hash.
 function OAuthTokenHandler() {
   useEffect(() => {
     const hash = window.location.hash;
@@ -97,7 +156,6 @@ function OAuthTokenHandler() {
       if (token) {
         localStorage.setItem('token', token);
         sessionStorage.setItem('token', token);
-        // Remove the token from the URL bar without adding a history entry
         window.history.replaceState(null, '', window.location.pathname);
       }
     }
@@ -105,12 +163,17 @@ function OAuthTokenHandler() {
   return null;
 }
 
-function AnimatedRoutes({ email, handleVerification }: any) {
+function AnimatedRoutes({
+  email,
+  handleVerification,
+}: {
+  email: string | null;
+  handleVerification: (newEmail: string) => void;
+}) {
   const location = useLocation();
   return (
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
-        {/* Public routes */}
         <Route path="/" element={<PageWrapper><Home /></PageWrapper>} />
         <Route path="/Register" element={<PageWrapper><DoctorRegister setEmail={handleVerification} /></PageWrapper>} />
         <Route path="/Login" element={<PageWrapper><DoctorLogin setEmail={handleVerification} /></PageWrapper>} />
@@ -118,7 +181,6 @@ function AnimatedRoutes({ email, handleVerification }: any) {
         <Route path="/AboutUs" element={<PageWrapper><AboutUs /></PageWrapper>} />
         <Route path="/ForgotPassword" element={<PageWrapper><ForgotPassword /></PageWrapper>} />
 
-        {/* Protected routes — require valid token */}
         <Route path="/MainFunctions" element={<PageWrapper><ProtectedRoute><MainFunctionalities /></ProtectedRoute></PageWrapper>} />
         <Route path="/PatientRegister" element={<PageWrapper><ProtectedRoute><PatientRegister /></ProtectedRoute></PageWrapper>} />
         <Route path="/ImageUpload" element={<PageWrapper><ProtectedRoute><ImageUpload /></ProtectedRoute></PageWrapper>} />
@@ -131,7 +193,6 @@ function AnimatedRoutes({ email, handleVerification }: any) {
         <Route path="/CostAnalyzer" element={<PageWrapper><ProtectedRoute><CostAnalyzer /></ProtectedRoute></PageWrapper>} />
         <Route path="/Feedback" element={<PageWrapper><ProtectedRoute><Feedback /></ProtectedRoute></PageWrapper>} />
 
-        {/* Fallback */}
         <Route path="*" element={<PageWrapper><Home /></PageWrapper>} />
       </Routes>
     </AnimatePresence>
@@ -139,35 +200,25 @@ function AnimatedRoutes({ email, handleVerification }: any) {
 }
 
 function App() {
-  // ── Email state — initialised from sessionStorage so a page refresh on
-  // the OTP screen doesn't lose the email and redirect users to /Register.
   const [email, setEmail] = useState<string | null>(() => {
     return sessionStorage.getItem(EMAIL_SESSION_KEY) || null;
   });
 
   const handleVerification = (newEmail: string) => {
     setEmail(newEmail);
-    // Persist so the OTP page still works after a hard refresh
     sessionStorage.setItem(EMAIL_SESSION_KEY, newEmail);
   };
 
-  // Clear persisted email once the user has verified (navigated away from /MailVerification)
-  // by listening to storage and cleaning up on unmount (app-level).
-  useEffect(() => {
-    return () => {
-      // Intentionally not clearing here — OTP.tsx clears on successful verification
-    };
-  }, []);
-
-  // ── Back-to-top ──
   const [showTop, setShowTop] = useState(false);
   const handleScroll = useCallback(() => {
     setShowTop(window.scrollY > 300);
   }, []);
+
   useEffect(() => {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, [handleScroll]);
+
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
   return (
@@ -175,15 +226,14 @@ function App() {
       <ToastProvider>
         <BrowserRouter>
           <ErrorBoundary>
-            {/* Extracts token from URL hash on Google OAuth callback */}
             <OAuthTokenHandler />
-            {/* Wakes up Render backend if sleeping */}
             <ServerWarmupHandler />
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--app-bg)', color: 'var(--app-text)' }}>
+            <div style={{ minHeight: '100svh', background: 'var(--bone)', color: 'var(--ink)' }}>
+              <ScrollReadingProgress />
               <NavProgressBar />
               <NavBar />
+              <CommandPalette />
               <Chatbot />
-              {/* Back to top */}
               <button
                 className={`back-to-top${showTop ? ' visible' : ''}`}
                 onClick={scrollToTop}
@@ -193,9 +243,9 @@ function App() {
                 ↑
               </button>
               <ThemedToaster />
-              <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'auto' }}>
+              <main id="main">
                 <AnimatedRoutes email={email} handleVerification={handleVerification} />
-              </div>
+              </main>
             </div>
           </ErrorBoundary>
         </BrowserRouter>

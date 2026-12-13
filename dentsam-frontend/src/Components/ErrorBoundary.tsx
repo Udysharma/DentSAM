@@ -10,10 +10,6 @@ interface State {
   error: Error | null;
 }
 
-/**
- * ErrorBoundary catches any render-time errors in the component tree
- * and shows a friendly recovery screen instead of a blank page.
- */
 export default class ErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props);
@@ -33,35 +29,50 @@ export default class ErrorBoundary extends React.Component<Props, State> {
       if (this.props.fallback) return this.props.fallback;
 
       return (
-        <div style={{
-          display: 'flex', flexDirection: 'column', alignItems: 'center',
-          justifyContent: 'center', minHeight: '100dvh',
-          background: 'var(--app-bg)', gap: '1.5rem',
-          padding: '2rem', fontFamily: "'Inter', sans-serif",
-          textAlign: 'center',
-        }}>
-          <div style={{ fontSize: '4rem' }}>⚠️</div>
-          <h2 style={{
-            fontFamily: "'Inter', sans-serif", fontSize: '1.5rem',
-            fontWeight: 700, color: 'var(--app-text)', margin: 0,
-          }}>
-            Something went wrong
-          </h2>
-          <p style={{ color: 'var(--app-muted)', fontSize: '0.95rem', maxWidth: '28rem', margin: 0 }}>
-            {this.state.error?.message || 'An unexpected error occurred.'}
+        <div
+          style={{
+            minHeight: '100svh',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            width: 'var(--page)',
+            marginInline: 'auto',
+            padding: '80px 0',
+          }}
+        >
+          <p className="section-number">Runtime fault / recovery</p>
+          <h1
+            style={{
+              margin: '0 0 24px',
+              fontSize: 'clamp(48px, 8vw, 120px)',
+              fontWeight: 560,
+              letterSpacing: '-0.07em',
+              lineHeight: 0.88,
+            }}
+          >
+            Something broke.
+          </h1>
+          <p style={{ maxWidth: '560px', color: 'var(--ink-soft)', margin: '0 0 32px', fontSize: '17px' }}>
+            {this.state.error?.message || 'An unexpected rendering error occurred.'}
           </p>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
             <button
-              className="app-btn app-btn-primary"
+              type="button"
+              className="ed-btn"
               onClick={() => this.setState({ hasError: false, error: null })}
             >
-              Try again
+              <span>Try again</span>
+              <span aria-hidden="true">↻</span>
             </button>
             <button
-              className="app-btn app-btn-secondary"
-              onClick={() => { window.location.href = '/'; }}
+              type="button"
+              className="ed-btn ed-btn--ghost"
+              onClick={() => {
+                window.location.href = '/';
+              }}
             >
-              Go to Home
+              <span>Return to overview</span>
+              <span aria-hidden="true">→</span>
             </button>
           </div>
         </div>

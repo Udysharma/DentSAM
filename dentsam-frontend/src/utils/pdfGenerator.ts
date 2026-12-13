@@ -23,6 +23,7 @@ export interface PdfReportOptions {
     suggestion?: string;
   }>;
   doctorNotes?: string;
+  taggedTeeth?: string[];
   treatmentPlan?: Array<{
     procedureName: string;
     condition: string;
@@ -68,7 +69,12 @@ export function generateDentSamPdfReport(options: PdfReportOptions): jsPDF {
   doc.setDrawColor(226, 232, 240); // slate-200 border
   doc.setFillColor(248, 250, 252); // slate-50 fill
   
-  const hasExtraFields = !!(patientInfo.phone || patientInfo.email || (customFields && customFields.length > 0));
+  const hasExtraFields = !!(
+    patientInfo.phone ||
+    patientInfo.email ||
+    (customFields && customFields.length > 0) ||
+    (options.taggedTeeth && options.taggedTeeth.length > 0)
+  );
   const infoCardHeight = hasExtraFields ? 36 : 28;
   
   doc.roundedRect(10, 32, 190, infoCardHeight, 3, 3, 'FD');
@@ -110,7 +116,11 @@ export function generateDentSamPdfReport(options: PdfReportOptions): jsPDF {
     if (customFields && customFields.length > 0) {
       const customStr = customFields.map(f => `${f.label}: ${f.value}`).join('  |  ');
       doc.text(customStr, 110, 61);
+    } else if (options.taggedTeeth && options.taggedTeeth.length > 0) {
+      doc.text(`Tagged FDI Teeth: ${options.taggedTeeth.map(t => `#${t}`).join(', ')}`, 110, 61);
     }
+  } else if (options.taggedTeeth && options.taggedTeeth.length > 0) {
+    doc.text(`Tagged FDI Teeth: ${options.taggedTeeth.map(t => `#${t}`).join(', ')}`, 16, 60);
   }
 
   let currentY = 32 + infoCardHeight + 8;
@@ -157,7 +167,11 @@ export function generateDentSamPdfReport(options: PdfReportOptions): jsPDF {
         ? `${(item.confidence * 100).toFixed(1)}%`
         : item.confidence;
 
-      const suggestion = item.suggestion || (typeof item.confidence === 'number' ? getRec(d as any, item.confidence) : d.rec || 'Consult Dentist');
+      const suggestion = item.suggestion || (
+        typeof item.confidence === 'number' && 'rec' in d && typeof d.rec === 'object'
+          ? getRec(d as any, item.confidence)
+          : (typeof d.rec === 'string' ? d.rec : 'Consult Dentist')
+      );
 
       return [i + 1, lk, confVal, d.sev, suggestion];
     });

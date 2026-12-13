@@ -2,6 +2,7 @@ import axios from 'axios';
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { toast } from 'sonner';
 import { apiUrl } from '../config/api';
 import api from '../lib/axiosInstance';
 
@@ -52,13 +53,12 @@ function ViewPatient() {
     formState: { errors: editErrors },
   } = useForm<EditFormData>();
 
-  // Pre-fill from MyPatients card click
   const prefillId = (location.state as any)?.prefillId;
   useEffect(() => {
     if (prefillId) {
       fetchPatient(String(prefillId));
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const calculateAge = (birthDate: string): number => {
@@ -78,17 +78,16 @@ function ViewPatient() {
     const token = localStorage.getItem('token') || sessionStorage.getItem('token');
     if (!token) {
       setLoading(false);
-      setError('Session expired! Please login again.');
+      setError('Session expired. Please sign in again.');
       navigate('/Login');
       return;
     }
 
     const authToken = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
     try {
-      const res = await axios.get(
-        apiUrl(`/api/dentists/patients/${clinicIdStr}`),
-        { headers: { authorization: authToken } }
-      );
+      const res = await axios.get(apiUrl(`/api/dentists/patients/${clinicIdStr}`), {
+        headers: { authorization: authToken },
+      });
       setPatient(res.data);
     } catch (err: any) {
       setError(err.response?.data?.message || err.response?.data?.error || 'Patient not found');
@@ -107,11 +106,14 @@ function ViewPatient() {
     const token = localStorage.getItem('token') || sessionStorage.getItem('token');
     const authToken = token?.startsWith('Bearer ') ? token : `Bearer ${token}`;
     try {
-      const res = await axios.get(
-        apiUrl(`/api/dentists/patients/${patient.clinicId}/xrays`),
-        { headers: { authorization: authToken } }
-      );
-      navigate('/ViewOldXrays', { state: { xrays: res.data }, replace: true });
+      const res = await axios.get(apiUrl(`/api/dentists/patients/${patient.clinicId}/xrays`), {
+        headers: { authorization: authToken },
+      });
+      const fullName = [patient.firstName, patient.middleName, patient.lastName].filter(Boolean).join(' ');
+      navigate('/ViewOldXrays', {
+        state: { xrays: res.data, clinicId: patient.clinicId, patientName: fullName },
+        replace: true,
+      });
     } catch (err: any) {
       setError(err.response?.data?.message || 'No X-rays found');
     } finally {
@@ -147,8 +149,9 @@ function ViewPatient() {
       const res = await api.patch(`/api/dentists/patients/${patient.clinicId}`, data);
       setPatient(res.data);
       setShowEditModal(false);
+      toast.success('Patient record updated.');
     } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to update patient');
+      toast.error(err.response?.data?.error || 'Failed to update patient');
     } finally {
       setEditLoading(false);
     }
@@ -161,171 +164,259 @@ function ViewPatient() {
       await api.delete(`/api/dentists/patients/${patient.clinicId}`);
       setPatient(null);
       setConfirmDelete(false);
+      toast.success('Patient deleted.');
       navigate('/MyPatients');
     } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to delete patient');
+      toast.error(err.response?.data?.error || 'Failed to delete patient');
     } finally {
       setDeleteLoading(false);
     }
   }
 
   return (
-    <div className="view-patient-container">
-
-      {/* Search Card */}
-      <div className="search-card anim-fade-up">
-        <div className="search-header">
-          <h2>View Patient</h2>
-          <p className="search-subtitle">Enter patient clinic ID to view details</p>
-        </div>
-        <form className="search-form" onSubmit={handleSubmit(onViewPatient)}>
-          <input
-            className="search-input"
-            type="text"
-            placeholder="Enter Clinic ID (e.g., 12345)"
-            defaultValue={prefillId || ''}
-            {...register('clinicId', { required: true })}
-          />
-          <button type="submit" className="search-button" disabled={loading}>
-            {loading ? 'Searching…' : 'Search'}
+    <div>
+      <section className="page-intro">
+        <p className="section-number">Patient dossier / lookup</p>
+        <h1>View Patient.</h1>
+        <form
+          onSubmit={handleSubmit(onViewPatient)}
+          style={{
+            marginTop: '36px',
+            display: 'grid',
+            gridTemplateColumns: '1fr auto',
+            gap: '16px',
+            alignItems: 'end',
+            maxWidth: '680px',
+          }}
+        >
+          <div>
+            <label className="ed-label" htmlFor="vp-clinicId">Clinic ID</label>
+            <input
+              id="vp-clinicId"
+              className="ed-input"
+              type="text"
+              placeholder="Enter Clinic ID (e.g. 123456)"
+              defaultValue={prefillId || ''}
+              {...register('clinicId', { required: true })}
+            />
+          </div>
+          <button type="submit" className="ed-btn" disabled={loading}>
+            <span>{loading ? 'Searching…' : 'Search Record'}</span>
+            <span aria-hidden="true">→</span>
           </button>
         </form>
+      </section>
+
+      <div className="ed-shell" style={{ padding: '48px 0 96px' }}>
+        {error && (
+          <div className="ed-alert ed-alert--error" style={{ marginBottom: '28px' }}>
+            {error}
+          </div>
+        )}
+
+        {loading && (
+          <div className="skeleton-card">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div className="skeleton skeleton-avatar" />
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div className="skeleton skeleton-line" style={{ width: '40%' }} />
+                <div className="skeleton skeleton-line-sm" />
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <div key={n} className="skeleton" style={{ height: '64px' }} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {patient && !loading && (
+          <div style={{ border: '1px solid var(--ink)', background: 'var(--paper)', padding: 'clamp(24px, 4vw, 48px)' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '20px',
+                paddingBottom: '28px',
+                borderBottom: '1px solid var(--line)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+                <div
+                  style={{
+                    width: '64px',
+                    height: '64px',
+                    borderRadius: '50%',
+                    border: '1px solid var(--ink)',
+                    background: 'var(--ink)',
+                    color: 'var(--bone)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    fontFamily: 'var(--mono)',
+                    fontSize: '18px',
+                    fontWeight: 600,
+                  }}
+                >
+                  {(patient.firstName?.charAt(0) || '?').toUpperCase()}
+                  {(patient.lastName?.charAt(0) || '').toUpperCase()}
+                </div>
+                <div>
+                  <p className="section-number" style={{ marginBottom: '6px' }}>
+                    Clinic ID #{patient.clinicId}
+                  </p>
+                  <h2
+                    style={{
+                      margin: 0,
+                      fontSize: 'clamp(28px, 4vw, 48px)',
+                      fontWeight: 560,
+                      letterSpacing: '-0.05em',
+                      lineHeight: 0.95,
+                    }}
+                  >
+                    {patient.firstName || 'Unknown'} {patient.middleName || ''} {patient.lastName || ''}
+                  </h2>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button type="button" className="ed-btn" onClick={onViewXrays}>
+                  <span>View X-Rays</span>
+                  <span aria-hidden="true">↗</span>
+                </button>
+                <button type="button" className="ed-btn ed-btn--ghost" onClick={onUploadXray}>
+                  <span>Upload X-Ray</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+                <button type="button" className="ed-btn ed-btn--ghost" onClick={openEditModal}>
+                  <span>Edit</span>
+                </button>
+                <button type="button" className="ed-btn ed-btn--danger" onClick={() => setConfirmDelete(true)}>
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: '0',
+                marginTop: '24px',
+                borderTop: '1px solid var(--line)',
+                borderLeft: '1px solid var(--line)',
+              }}
+            >
+              {[
+                ['Email', patient.email || 'N/A'],
+                ['Phone', patient.phone || 'N/A'],
+                ['Gender', patient.gender || 'N/A'],
+                [
+                  'Age',
+                  `${patient.birthDate ? calculateAge(patient.birthDate) : patient.age || 'N/A'} years`,
+                ],
+                [
+                  'Birth Date',
+                  patient.birthDate ? new Date(patient.birthDate).toLocaleDateString() : 'N/A',
+                ],
+                ['Username', patient.userName || 'N/A'],
+              ].map(([label, val]) => (
+                <div
+                  key={label}
+                  style={{
+                    padding: '18px 20px',
+                    borderRight: '1px solid var(--line)',
+                    borderBottom: '1px solid var(--line)',
+                    background: 'var(--bone)',
+                  }}
+                >
+                  <span
+                    style={{
+                      display: 'block',
+                      fontFamily: 'var(--mono)',
+                      fontSize: '9px',
+                      letterSpacing: '0.08em',
+                      textTransform: 'uppercase',
+                      color: 'var(--muted)',
+                      marginBottom: '6px',
+                    }}
+                  >
+                    {label}
+                  </span>
+                  <strong style={{ fontSize: '15px', fontWeight: 600 }}>{val}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!patient && !loading && !error && (
+          <div className="empty-state">
+            <p>Enter a Clinic ID above or pick a patient from your directory to inspect their dossier.</p>
+            <button type="button" className="ed-btn ed-btn--ghost" onClick={() => navigate('/MyPatients')}>
+              <span>Open Patient Directory</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Error Alert */}
-      {error && (
-        <div className="error-alert anim-slide-down">
-          <span>⚠️</span>
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Skeleton Loading State */}
-      {loading && (
-        <div className="patient-card anim-fade-up" style={{ pointerEvents: 'none' }}>
-          <div className="patient-header">
-            <div className="avatar app-skeleton" style={{ background: 'none' }} />
-            <div className="patient-name" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div className="app-skeleton app-skeleton-text" style={{ width: '14rem', height: '1.5rem', borderRadius: '6px' }} />
-              <div className="app-skeleton app-skeleton-text short" style={{ height: '1rem', borderRadius: '4px' }} />
-            </div>
-          </div>
-          <div className="info-grid" style={{ marginTop: '1.5rem' }}>
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div className="info-item" key={i} style={{ borderLeftColor: 'var(--app-border)' }}>
-                <div className="app-skeleton app-skeleton-text short" style={{ height: '0.7rem', marginBottom: '8px' }} />
-                <div className="app-skeleton app-skeleton-text medium" style={{ height: '1rem' }} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Patient Card */}
-      {patient && !loading && (
-        <div className="patient-card anim-fade-up">
-          <div className="patient-header">
-            <div className="avatar">
-              {(patient.firstName?.charAt(0) || '?').toUpperCase()}
-              {(patient.lastName?.charAt(0) || '').toUpperCase()}
-            </div>
-            <div className="patient-name">
-              <h3>{patient.firstName || 'Unknown'} {patient.middleName || ''} {patient.lastName || ''}</h3>
-              <p className="patient-id">Clinic ID: {patient.clinicId}</p>
-            </div>
-          </div>
-
-          <div className="info-grid">
-            <div className="info-item"><div className="info-label">Email</div><div className="info-value">{patient.email || 'N/A'}</div></div>
-            <div className="info-item"><div className="info-label">Phone</div><div className="info-value">{patient.phone || 'N/A'}</div></div>
-            <div className="info-item"><div className="info-label">Gender</div><div className="info-value">{patient.gender || 'N/A'}</div></div>
-            <div className="info-item">
-              <div className="info-label">Age</div>
-              <div className="info-value">{patient.birthDate ? calculateAge(patient.birthDate) : (patient.age || 'N/A')} years</div>
-            </div>
-            <div className="info-item">
-              <div className="info-label">Birth Date</div>
-              <div className="info-value">{patient.birthDate ? new Date(patient.birthDate).toLocaleDateString() : 'N/A'}</div>
-            </div>
-            <div className="info-item"><div className="info-label">Username</div><div className="info-value">{patient.userName || 'N/A'}</div></div>
-          </div>
-
-          <div className="actions">
-            <button className="action-button primary-button" onClick={onViewXrays}>📊 View X-Rays</button>
-            <button className="action-button secondary-button" onClick={onUploadXray}>📤 Upload X-Ray</button>
-            <button className="action-button secondary-button" onClick={openEditModal}>✏️ Edit Patient</button>
-            <button className="action-button" style={{ background: '#ef4444', color: '#fff', border: 'none' }} onClick={() => setConfirmDelete(true)}>🗑 Delete</button>
-          </div>
-        </div>
-      )}
-
-      {/* Empty State */}
-      {!patient && !loading && !error && (
-        <div className="empty-state anim-fade-in" style={{ opacity: 0.7 }}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: '4rem', height: '4rem', marginBottom: '1rem', color: 'var(--app-accent)' }}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-          </svg>
-          <p style={{ fontSize: '0.95rem', fontWeight: 500, color: 'var(--app-muted)' }}>Enter a clinic ID above to retrieve patient record details</p>
-        </div>
-      )}
-
-      {/* ── Edit Patient Modal ──────────────────────────────────── */}
+      {/* Edit Modal */}
       {showEditModal && patient && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'var(--app-overlay)',
-          backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center',
-          justifyContent: 'center', zIndex: 9999, padding: '1rem',
-        }}>
-          <div className="app-card anim-scale-in" style={{ maxWidth: '28rem', width: '100%', maxHeight: '90dvh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-              <h3 style={{ fontFamily: "'Inter', sans-serif", fontWeight: 700, color: 'var(--app-text)', margin: 0 }}>
-                Edit Patient
-              </h3>
+        <div className="ed-modal-overlay">
+          <div className="ed-modal">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+              <h3 style={{ margin: 0, fontSize: '26px', letterSpacing: '-0.04em' }}>Edit Patient</h3>
               <button
+                type="button"
                 onClick={() => setShowEditModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: '1.4rem', color: 'var(--app-muted)', cursor: 'pointer', lineHeight: 1 }}
-              >×</button>
+                style={{ background: 'none', border: 0, fontSize: '24px', cursor: 'pointer' }}
+              >
+                ×
+              </button>
             </div>
 
-            <form onSubmit={handleEditSubmit(onEditSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <form onSubmit={handleEditSubmit(onEditSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
                 <div>
-                  <label className="app-label">First Name</label>
-                  <input className="app-input" {...registerEdit('firstName', { required: true })} />
-                  {editErrors.firstName && <span className="app-error">Required</span>}
+                  <label className="ed-label">First Name</label>
+                  <input className="ed-input" {...registerEdit('firstName', { required: true })} />
+                  {editErrors.firstName && <span className="ed-error">Required</span>}
                 </div>
                 <div>
-                  <label className="app-label">Last Name</label>
-                  <input className="app-input" {...registerEdit('lastName', { required: true })} />
-                  {editErrors.lastName && <span className="app-error">Required</span>}
+                  <label className="ed-label">Last Name</label>
+                  <input className="ed-input" {...registerEdit('lastName', { required: true })} />
+                  {editErrors.lastName && <span className="ed-error">Required</span>}
                 </div>
               </div>
               <div>
-                <label className="app-label">Email</label>
-                <input className="app-input" type="email" {...registerEdit('email', { required: true })} />
+                <label className="ed-label">Email</label>
+                <input className="ed-input" type="email" {...registerEdit('email', { required: true })} />
               </div>
               <div>
-                <label className="app-label">Phone</label>
-                <input className="app-input" {...registerEdit('phone', { required: true })} />
+                <label className="ed-label">Phone</label>
+                <input className="ed-input" {...registerEdit('phone', { required: true })} />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
                 <div>
-                  <label className="app-label">Gender</label>
-                  <select className="app-input" {...registerEdit('gender')}>
+                  <label className="ed-label">Gender</label>
+                  <select className="ed-select" {...registerEdit('gender')}>
                     <option value="MALE">Male</option>
                     <option value="FEMALE">Female</option>
                   </select>
                 </div>
                 <div>
-                  <label className="app-label">Birth Date</label>
-                  <input className="app-input" type="date" {...registerEdit('birthDate')} />
+                  <label className="ed-label">Birth Date</label>
+                  <input className="ed-input" type="date" {...registerEdit('birthDate')} />
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
-                <button type="button" className="app-btn app-btn-secondary" onClick={() => setShowEditModal(false)}>
+              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '8px' }}>
+                <button type="button" className="ed-btn ed-btn--ghost" onClick={() => setShowEditModal(false)}>
                   Cancel
                 </button>
-                <button type="submit" className="app-btn app-btn-primary" disabled={editLoading}>
+                <button type="submit" className="ed-btn" disabled={editLoading}>
                   {editLoading ? 'Saving…' : 'Save Changes'}
                 </button>
               </div>
@@ -334,27 +425,22 @@ function ViewPatient() {
         </div>
       )}
 
-      {/* ── Delete Confirmation Modal ───────────────────────────── */}
+      {/* Delete Modal */}
       {confirmDelete && patient && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'var(--app-overlay)',
-          backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center',
-          justifyContent: 'center', zIndex: 9999, padding: '1rem',
-        }}>
-          <div className="app-card anim-scale-in" style={{ maxWidth: '24rem', width: '100%', textAlign: 'center' }}>
-            <div style={{ fontSize: '3rem', marginBottom: '0.75rem' }}>🗑️</div>
-            <h3 style={{ fontFamily: "'Inter', sans-serif", fontWeight: 700, color: 'var(--app-text)', margin: '0 0 0.5rem' }}>
-              Delete Patient?
-            </h3>
-            <p style={{ color: 'var(--app-muted)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
-              <strong style={{ color: 'var(--app-text)' }}>
-                {patient.firstName} {patient.lastName}
-              </strong> and all their X-rays will be permanently deleted.
+        <div className="ed-modal-overlay">
+          <div className="ed-modal">
+            <p className="section-number" style={{ color: 'var(--red)' }}>Destructive action</p>
+            <h3 style={{ margin: '0 0 12px', fontSize: '28px', letterSpacing: '-0.04em' }}>Delete Patient?</h3>
+            <p style={{ margin: '0 0 24px', color: 'var(--ink-soft)', fontSize: '15px' }}>
+              <strong>{patient.firstName} {patient.lastName}</strong> and all associated X-rays will be
+              permanently deleted.
             </p>
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
-              <button className="app-btn app-btn-secondary" onClick={() => setConfirmDelete(false)}>Cancel</button>
-              <button className="app-btn app-btn-danger" onClick={handleDeletePatient} disabled={deleteLoading}>
-                {deleteLoading ? 'Deleting…' : 'Yes, Delete'}
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+              <button type="button" className="ed-btn ed-btn--ghost" onClick={() => setConfirmDelete(false)}>
+                Cancel
+              </button>
+              <button type="button" className="ed-btn ed-btn--danger" onClick={handleDeletePatient} disabled={deleteLoading}>
+                {deleteLoading ? 'Deleting…' : 'Confirm Delete'}
               </button>
             </div>
           </div>

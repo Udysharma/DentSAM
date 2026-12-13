@@ -1,6 +1,7 @@
 import { useForm } from 'react-hook-form';
-import { useNavigate } from "react-router-dom";
-import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import registerImage from '../assets/Register patient data.png';
 import api from '../lib/axiosInstance';
 import { generateDentSamPdfReport } from '../utils/pdfGenerator';
@@ -27,16 +28,13 @@ function isStrictValidEmail(value: string): boolean {
   if (!value) return false;
   const trimmed = value.trim();
   if (trimmed.includes('..')) return false;
-  if (!EMAIL_REGEX.test(trimmed)) return false;
-  return true;
+  return EMAIL_REGEX.test(trimmed);
 }
 
 function PatientRegister() {
   const [loading, setLoading] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [patientId, setPatientId] = useState<number | null>(null);
   const [registeredPatient, setRegisteredPatient] = useState<PatientFormData | null>(null);
-  const [shake, setShake] = useState(false);
   const navigate = useNavigate();
 
   const {
@@ -44,14 +42,10 @@ function PatientRegister() {
     handleSubmit,
     formState: { errors, isValid },
     watch,
-    setValue
+    setValue,
   } = useForm<PatientFormData>({ mode: 'onChange' });
 
   const watchedFields = watch();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const generateId = () => {
     const newId = generatePatientId();
@@ -70,35 +64,29 @@ function PatientRegister() {
     return age;
   };
 
-  const triggerShake = () => {
-    setShake(true);
-    setTimeout(() => setShake(false), 500);
-  };
-
   async function onSubmit(data: PatientFormData) {
     if (!patientId) {
-      alert('Please generate a Patient ID first.');
-      triggerShake();
+      toast.error('Please generate a Patient ID first.');
       return;
     }
 
     setLoading(true);
-
     try {
-      const payload = { ...data, middleName: "" };
+      const payload = { ...data, middleName: '' };
       await api.post('/api/dentists/patients', payload);
-      setLoading(false);
       setRegisteredPatient(data);
+      toast.success('Patient registered successfully.');
     } catch (err: any) {
-      setLoading(false);
-      triggerShake();
-      const errMsg = err.response?.data?.message || err.response?.data?.error || 'Failed to register patient';
+      const errMsg =
+        err.response?.data?.message || err.response?.data?.error || 'Failed to register patient';
       if (errMsg.toLowerCase().includes('clinic') || errMsg.toLowerCase().includes('exist')) {
         generateId();
-        alert('That Patient ID was already taken. A new one has been generated — please submit again.');
+        toast.warning('That Patient ID was taken. A new ID has been generated — please submit again.');
       } else {
-        alert(errMsg);
+        toast.error(errMsg);
       }
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -106,7 +94,9 @@ function PatientRegister() {
     if (!registeredPatient) return;
 
     const fullName = `${registeredPatient.firstName} ${registeredPatient.lastName || ''}`.trim();
-    const ageVal = registeredPatient.birthDate ? `${calculateAge(registeredPatient.birthDate)}` : undefined;
+    const ageVal = registeredPatient.birthDate
+      ? `${calculateAge(registeredPatient.birthDate)}`
+      : undefined;
 
     const doc = generateDentSamPdfReport({
       title: 'Patient Registration Receipt',
@@ -115,465 +105,355 @@ function PatientRegister() {
         clinicId: registeredPatient.clinicId,
         sex: registeredPatient.gender,
         age: ageVal,
-        birthDate: registeredPatient.birthDate ? new Date(registeredPatient.birthDate).toLocaleDateString() : undefined,
+        birthDate: registeredPatient.birthDate
+          ? new Date(registeredPatient.birthDate).toLocaleDateString()
+          : undefined,
         phone: registeredPatient.phone,
         email: registeredPatient.email,
         scanDate: new Date().toLocaleDateString(),
       },
-      doctorNotes: 'Registration complete. Keep this Clinic ID for future visits and X-ray diagnostic records.'
+      doctorNotes:
+        'Registration complete. Keep this Clinic ID for future visits and X-ray diagnostic records.',
     });
 
     const safeName = fullName.replace(/[^a-z0-9]/gi, '_').toLowerCase() || 'patient';
     doc.save(`${safeName}_registration_receipt.pdf`);
   };
 
-  const proceedToUpload = () => {
-    navigate("/ImageUpload", { replace: true });
-  };
-
-  const getFieldValue = (fieldName: keyof PatientFormData) => watchedFields[fieldName];
-
-  const isFieldValid = (fieldName: keyof PatientFormData) => {
-    const value = getFieldValue(fieldName);
-    if (value === undefined || value === null || value === '') return false;
-    if (fieldName === 'email') {
-      return isStrictValidEmail(String(value)) && !errors.email;
-    }
-    if (fieldName === 'phone') return /^[+]?[\d\s-]{10,}$/.test(value as string) && !errors.phone;
-    return true;
-  };
-
   const filledFieldsCount = Object.values(watchedFields).filter(Boolean).length;
-  const totalRequiredFields = 6;
-  const progressPercentage = Math.min(100, Math.round((filledFieldsCount / totalRequiredFields) * 100));
+  const progressPercentage = Math.min(100, Math.round((filledFieldsCount / 6) * 100));
 
   return (
-    <div className={`preg-container ${mounted ? 'mounted' : ''}`}>
+    <div className="ed-page">
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-
-        .preg-container * { box-sizing: border-box; }
-
-        .preg-container {
-          min-height: 100vh;
-          background: var(--app-bg);
-          font-family: 'Inter', sans-serif;
+        .preg-shell {
+          width: var(--page);
+          margin-inline: auto;
+          display: grid;
+          grid-template-columns: 0.85fr 1.15fr;
+          border: 1px solid var(--line);
+        }
+        .preg-aside {
+          padding: clamp(28px, 4vw, 48px);
+          background: var(--paper);
+          border-right: 1px solid var(--line);
           display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 40px 20px;
-          position: relative;
-          overflow: hidden;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: 24px;
         }
-
-        .preg-bg-blob {
-          position: absolute;
-          border-radius: 50%;
-          filter: blur(80px);
-          opacity: 0.3;
-          animation: pregFloat 20s ease-in-out infinite;
+        .preg-aside h1 {
+          margin: 0 0 14px;
+          font-size: clamp(38px, 4.8vw, 66px);
+          font-weight: 560;
+          letter-spacing: -0.06em;
+          line-height: 0.9;
         }
-
-        .preg-bg-blob-1 {
-          width: 500px;
-          height: 500px;
-          background: var(--app-accent-glow);
-          top: -10%;
-          right: -10%;
+        .preg-main {
+          padding: clamp(28px, 4vw, 52px);
+          background: var(--bone);
         }
-
-        .preg-bg-blob-2 {
-          width: 400px;
-          height: 400px;
-          background: var(--app-accent-glow);
-          bottom: -10%;
-          left: -10%;
-          animation-delay: -10s;
-        }
-
-        @keyframes pregFloat {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          33% { transform: translate(30px, -30px) scale(1.1); }
-          66% { transform: translate(-20px, 20px) scale(0.9); }
-        }
-
-        .preg-wrapper {
-          max-width: 1200px;
-          width: 100%;
+        .preg-2col {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 60px;
+          gap: 24px;
+        }
+        .preg-gender-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 12px;
+          margin-top: 8px;
+        }
+        .preg-gender-box {
+          display: flex;
           align-items: center;
-          position: relative;
-          z-index: 1;
-        }
-
-        @media (max-width: 1024px) {
-          .preg-wrapper { grid-template-columns: 1fr; max-width: 580px; }
-          .preg-image-section { display: none; }
-        }
-
-        .preg-image-section {
-          opacity: 0;
-          transform: translateX(-30px);
-          transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        .mounted .preg-image-section { opacity: 1; transform: translateX(0); }
-
-        .preg-image-wrapper { position: relative; }
-
-        .preg-image-wrapper::before {
-          content: '';
-          position: absolute;
-          inset: -20px;
-          background: var(--app-accent-glow);
-          border-radius: 30px;
-          transform: rotate(-3deg);
-          z-index: -1;
-        }
-
-        .preg-image-section img {
-          width: 100%;
-          max-width: 500px;
-          border-radius: 20px;
-          filter: drop-shadow(0 25px 50px rgba(0, 0, 0, 0.08));
-        }
-
-        .preg-form-section {
-          opacity: 0;
-          transform: translateY(30px);
-          transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.2s;
-        }
-
-        .mounted .preg-form-section { opacity: 1; transform: translateY(0); }
-
-        .preg-form-card {
-          background: var(--app-surface-glass);
-          backdrop-filter: blur(20px);
-          border-radius: 24px;
-          padding: 48px;
-          box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.05), 0 8px 10px -6px rgb(0 0 0 / 0.05);
-          border: 1px solid var(--app-border);
-        }
-
-        @media (max-width: 640px) { .preg-form-card { padding: 32px 24px; } }
-
-        .preg-form-header { text-align: center; margin-bottom: 32px; }
-
-        .preg-badge {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 6px 14px;
-          background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-          color: #2563eb;
-          font-size: 0.75rem;
-          font-weight: 600;
+          gap: 10px;
+          padding: 12px 16px;
+          border: 1px solid var(--line);
+          cursor: pointer;
+          font-family: var(--mono);
+          font-size: 11px;
           text-transform: uppercase;
-          letter-spacing: 0.05em;
-          border-radius: 20px;
-          margin-bottom: 16px;
         }
-
-        .preg-form-header h2 { font-size: 2rem; font-weight: 700; color: var(--app-text); margin-bottom: 8px; }
-        .preg-form-subtitle { font-size: 0.9375rem; color: var(--app-subtext); }
-        .preg-progress-container { margin-bottom: 32px; }
-        .preg-progress-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--app-subtext); margin-bottom: 8px; font-weight: 500; }
-        .preg-progress-bar-outer { height: 8px; background: var(--app-border); border-radius: 4px; overflow: hidden; }
-        .preg-progress-bar-inner { height: 100%; background: linear-gradient(90deg, #3b82f6 0%, #60a5fa 100%); transition: width 0.3s ease; position: relative; }
-        .preg-progress-bar-inner::after { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent); animation: pregShimmer 2s infinite; }
-        @keyframes pregShimmer { 100% { left: 100%; } }
-        .preg-form { display: flex; flex-direction: column; gap: 20px; }
-        .preg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-        @media (max-width: 640px) { .preg-row { grid-template-columns: 1fr; } }
-        .preg-group { display: flex; flex-direction: column; gap: 6px; }
-        .preg-gender-options { display: flex; gap: 16px; margin-top: 4px; }
-        .preg-gender-option { flex: 1; display: flex; align-items: center; gap: 8px; padding: 12px 16px; border: 2px solid var(--app-border); border-radius: 12px; cursor: pointer; transition: all 0.2s ease; color: var(--app-text); background: var(--app-surface); }
-        .preg-gender-option:hover { border-color: var(--app-accent); background: var(--app-accent-glow); }
-        .preg-gender-option input[type="radio"] { width: 18px; height: 18px; cursor: pointer; }
-        .preg-info-box { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 1px solid #bfdbfe; border-radius: 12px; padding: 12px 16px; font-size: 0.875rem; color: #2563eb; display: flex; align-items: center; gap: 8px; }
-        .preg-id-row { display: flex; gap: 8px; }
-        .preg-generate-btn { white-space: nowrap; padding: 0 18px; border: none; border-radius: 12px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
-        .preg-generate-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
-        .preg-id-placeholder { width: 100%; padding: 12px 16px; border: 2px dashed var(--app-border); border-radius: 12px; font-size: 0.9375rem; color: var(--app-subtext); background: var(--app-bg); }
-        .preg-submit-section { margin-top: 8px; }
-        .preg-submit-button { width: 100%; padding: 14px 28px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white; border: none; border-radius: 12px; font-size: 0.9375rem; font-weight: 600; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 14px rgba(59, 130, 246, 0.3); }
-        .preg-submit-button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4); }
-        .preg-submit-button:disabled { opacity: 0.6; cursor: not-allowed; }
-        .preg-loading-overlay { position: fixed; inset: 0; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; z-index: 9999; }
-        .preg-spinner-ring { width: 60px; height: 60px; border: 3px solid transparent; border-top-color: #3b82f6; border-right-color: #3b82f6; border-radius: 50%; animation: pregSpin 1s linear infinite; }
-        @keyframes pregSpin { to { transform: rotate(360deg); } }
-
-        .preg-success { text-align: center; padding: 8px 0; }
-        .preg-success-icon { font-size: 3rem; margin-bottom: 12px; }
-        .preg-success-title { font-size: 1.75rem; font-weight: 700; color: var(--app-text); margin-bottom: 8px; }
-        .preg-success-subtitle { font-size: 0.9375rem; color: var(--app-subtext); margin-bottom: 24px; }
-        .preg-success-summary { background: var(--app-bg); border: 1px solid var(--app-border); border-radius: 14px; padding: 16px 20px; margin-bottom: 24px; text-align: left; }
-        .preg-success-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 0.875rem; color: var(--app-subtext); border-bottom: 1px solid var(--app-border); }
-        .preg-success-row:last-child { border-bottom: none; }
-        .preg-success-row strong { color: var(--app-text); }
-        .preg-pdf-button {
-          width: 100%; padding: 14px 28px; margin-bottom: 12px;
-          background: linear-gradient(135deg, #dc2626 0%, #f97316 100%); color: white;
-          border: none; border-radius: 12px; font-size: 0.9375rem; font-weight: 600;
-          cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 14px rgba(220, 38, 38, 0.25);
+        .preg-gender-box input {
+          width: auto;
+          margin: 0;
+          accent-color: var(--red);
         }
-        .preg-pdf-button:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(220, 38, 38, 0.35); }
-        .preg-continue-button {
-          width: 100%; padding: 14px 28px;
-          background: transparent; color: var(--app-accent); border: 2px solid var(--app-accent);
-          border-radius: 12px; font-size: 0.9375rem; font-weight: 600;
-          cursor: pointer; transition: all 0.2s ease;
+        @media (max-width: 960px) {
+          .preg-shell { grid-template-columns: 1fr; }
+          .preg-aside { border-right: 0; border-bottom: 1px solid var(--line); }
         }
-        .preg-continue-button:hover { background: var(--app-accent-glow); }
+        @media (max-width: 620px) {
+          .preg-2col { grid-template-columns: 1fr; }
+        }
       `}</style>
 
-      <div className="preg-bg-blob preg-bg-blob-1" />
-      <div className="preg-bg-blob preg-bg-blob-2" />
-
-      <div className="preg-wrapper">
-        <div className="preg-image-section">
-          <div className="preg-image-wrapper">
-            <img src={registerImage} alt="Patient Registration" />
+      <div className="preg-shell">
+        <aside className="preg-aside">
+          <div>
+            <p className="section-number">01 / Patient intake</p>
+            <h1>
+              Register
+              <br />
+              Patient.
+            </h1>
+            <p style={{ margin: 0, color: 'var(--ink-soft)', fontSize: '15px', lineHeight: 1.55 }}>
+              Assign a unique 6-digit Clinic ID and create an encrypted record ready for panoramic
+              OPG analysis and PDF reporting.
+            </p>
           </div>
-        </div>
 
-        <div className="preg-form-section">
-          <div className={`preg-form-card ${shake ? 'shake' : ''}`}>
-            {!registeredPatient ? (
-              <>
-                <div className="preg-form-header">
-                  <div className="preg-badge">New Patient</div>
-                  <h2>Patient Registration</h2>
-                  <p className="preg-form-subtitle">Add a new patient to the system</p>
-                </div>
+          <div style={{ border: '1px solid var(--line)', background: 'var(--bone)', padding: '18px' }}>
+            <img
+              src={registerImage}
+              alt="Patient registration"
+              style={{ width: '100%', maxHeight: '240px', objectFit: 'contain' }}
+            />
+          </div>
 
-                <div className="preg-progress-container">
-                  <div className="preg-progress-label">
-                    <span>Form Completion</span>
-                    <span>{progressPercentage}%</span>
-                  </div>
-                  <div className="preg-progress-bar-outer">
-                    <div className="preg-progress-bar-inner" style={{ width: `${progressPercentage}%` }} />
-                  </div>
-                </div>
+          <button
+            type="button"
+            className="ed-btn ed-btn--ghost"
+            onClick={() => navigate('/MainFunctions')}
+            style={{ alignSelf: 'flex-start' }}
+          >
+            <span>← Back to Workspace</span>
+          </button>
+        </aside>
 
-                <form className="preg-form" onSubmit={handleSubmit(onSubmit)}>
-                  <div className="preg-row">
-                    <div className="preg-group">
-                      <div className="float-group">
-                        <input
-                          className={errors.firstName ? 'error' : ''}
-                          type="text"
-                          id="firstName"
-                          placeholder=" "
-                          {...register("firstName", { required: "First name is required" })}
-                        />
-                        <label htmlFor="firstName">First Name</label>
-                        {isFieldValid('firstName') && (
-                          <svg className="input-valid-icon visible" style={{ right: '12px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" width="14" height="14">
-                            <polyline points="20 6 9 17 4 12" />
-                          </svg>
-                        )}
-                      </div>
-                      {errors.firstName && <span className="preg-error-message">⚠ {errors.firstName.message}</span>}
-                    </div>
+        <div className="preg-main">
+          {!registeredPatient ? (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span className="section-number" style={{ margin: 0 }}>
+                  Intake completion
+                </span>
+                <span style={{ fontFamily: 'var(--mono)', fontSize: '11px', fontWeight: 600 }}>
+                  {progressPercentage}%
+                </span>
+              </div>
+              <div style={{ width: '100%', height: '3px', background: 'var(--line)', margin: '10px 0 28px' }}>
+                <div
+                  style={{
+                    width: `${progressPercentage}%`,
+                    height: '100%',
+                    background: 'var(--red)',
+                    transition: 'width 250ms var(--ease)',
+                  }}
+                />
+              </div>
 
-                    <div className="preg-group">
-                      <div className="float-group">
-                        <input
-                          type="text"
-                          id="lastName"
-                          placeholder=" "
-                          {...register("lastName")}
-                        />
-                        <label htmlFor="lastName">Last Name (Optional)</label>
-                        {isFieldValid('lastName') && (
-                          <svg className="input-valid-icon visible" style={{ right: '12px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" width="14" height="14">
-                            <polyline points="20 6 9 17 4 12" />
-                          </svg>
-                        )}
-                      </div>
-                    </div>
+              <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+                <div className="preg-2col">
+                  <div>
+                    <label className="ed-label" htmlFor="p-firstName">First Name</label>
+                    <input
+                      id="p-firstName"
+                      type="text"
+                      className={`ed-input${errors.firstName ? ' error' : ''}`}
+                      placeholder="First name"
+                      {...register('firstName', { required: 'First name is required' })}
+                    />
+                    {errors.firstName && <span className="ed-error">{errors.firstName.message}</span>}
                   </div>
 
-                  <div className="preg-group">
-                    <div className="float-group">
-                      <input
-                        className={errors.email ? 'error' : ''}
-                        type="email"
-                        id="email"
-                        placeholder=" "
-                        {...register("email", {
-                          required: "Email is required",
-                          validate: (value) => isStrictValidEmail(value) || "Please enter a valid email"
-                        })}
-                      />
-                      <label htmlFor="email">Email Address</label>
-                      {isFieldValid('email') && (
-                        <svg className="input-valid-icon visible" style={{ right: '12px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" width="14" height="14">
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                      )}
-                    </div>
-                    {errors.email && <span className="preg-error-message">⚠ {errors.email.message}</span>}
-                  </div>
-
-                  <div className="preg-group">
-                    <label className="preg-label preg-required">Gender</label>
-                    <div className="preg-gender-options">
-                      <label className="preg-gender-option">
-                        <input type="radio" value="MALE" {...register("gender", { required: true })} />
-                        <span>Male</span>
-                      </label>
-                      <label className="preg-gender-option">
-                        <input type="radio" value="FEMALE" {...register("gender", { required: true })} />
-                        <span>Female</span>
-                      </label>
-                    </div>
-                    {errors.gender && <span className="preg-error-message">⚠ Gender is required</span>}
-                  </div>
-
-                  <div className="preg-row">
-                    <div className="preg-group">
-                      <div className="float-group">
-                        <input
-                          className={errors.phone ? 'error' : ''}
-                          type="tel"
-                          id="phone"
-                          placeholder=" "
-                          {...register("phone", {
-                            required: "Phone is required",
-                            pattern: {
-                              value: /^[+]?[\d\s-]{10,}$/,
-                              message: "Invalid phone number"
-                            }
-                          })}
-                        />
-                        <label htmlFor="phone">Phone Number</label>
-                        {isFieldValid('phone') && (
-                          <svg className="input-valid-icon visible" style={{ right: '12px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" width="14" height="14">
-                            <polyline points="20 6 9 17 4 12" />
-                          </svg>
-                        )}
-                      </div>
-                      {errors.phone && <span className="preg-error-message">⚠ {errors.phone.message}</span>}
-                    </div>
-
-                    <div className="preg-group">
-                      <div className="preg-group">
-                        {patientId ? (
-                          <div className="preg-id-row">
-                            <div className="float-group" style={{ flex: 1 }}>
-                              <input
-                                type="number"
-                                id="clinicId"
-                                placeholder=" "
-                                readOnly
-                                {...register("clinicId", {
-                                  required: "Patient ID is required",
-                                  valueAsNumber: true,
-                                  min: { value: 1, message: "Invalid ID" }
-                                })}
-                              />
-                              <label htmlFor="clinicId">Patient ID</label>
-                              {isFieldValid('clinicId') && (
-                                <svg className="input-valid-icon visible" style={{ right: '12px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" width="14" height="14">
-                                  <polyline points="20 6 9 17 4 12" />
-                                </svg>
-                              )}
-                            </div>
-                            <button type="button" className="preg-generate-btn" onClick={generateId}>
-                              ↻
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="preg-id-row">
-                            <div className="preg-id-placeholder" style={{ flex: 1 }}>Not generated yet</div>
-                            <button type="button" className="preg-generate-btn" onClick={generateId}>
-                              Generate
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      <span className="preg-hint-text" style={{ marginTop: '2px' }}>Click Generate to create a unique Patient ID</span>
-                      {errors.clinicId && <span className="preg-error-message">⚠ {errors.clinicId.message}</span>}
-                    </div>
-                  </div>
-
-                  <div className="preg-group">
-                    <div className="float-group">
-                      <input
-                        className={errors.birthDate ? 'error' : ''}
-                        type="date"
-                        id="birthDate"
-                        placeholder=" "
-                        {...register("birthDate", { required: "Birth date is required" })}
-                      />
-                      <label htmlFor="birthDate">Birth Date</label>
-                      {isFieldValid('birthDate') && (
-                        <svg className="input-valid-icon visible" style={{ right: '12px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" width="14" height="14">
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                      )}
-                    </div>
-                    {errors.birthDate && <span className="preg-error-message">⚠ {errors.birthDate.message}</span>}
-                  </div>
-
-                  {watchedFields.birthDate && (
-                    <div className="preg-info-box">
-                      ℹ️ Patient Age: {calculateAge(watchedFields.birthDate)} years
-                    </div>
-                  )}
-
-                  <div className="preg-submit-section">
-                    <button type="submit" className="preg-submit-button" disabled={loading || !isValid || !patientId}>
-                      {loading ? 'Registering...' : 'Register Patient →'}
-                    </button>
-                  </div>
-                </form>
-              </>
-            ) : (
-              <div className="preg-success">
-                <div className="preg-success-icon"></div>
-                <h2 className="preg-success-title">Patient Registered!</h2>
-                <p className="preg-success-subtitle">
-                  {registeredPatient.firstName} {registeredPatient.lastName || ''} has been added successfully.
-                </p>
-
-                <div className="preg-success-summary">
-                  <div className="preg-success-row">
-                    <span>Clinic ID</span>
-                    <strong>{registeredPatient.clinicId}</strong>
-                  </div>
-                  <div className="preg-success-row">
-                    <span>Gender</span>
-                    <strong>{registeredPatient.gender}</strong>
-                  </div>
-                  <div className="preg-success-row">
-                    <span>Phone</span>
-                    <strong>{registeredPatient.phone || 'N/A'}</strong>
+                  <div>
+                    <label className="ed-label" htmlFor="p-lastName">
+                      <span>Last Name</span>
+                      <small style={{ color: 'var(--muted)' }}>Optional</small>
+                    </label>
+                    <input
+                      id="p-lastName"
+                      type="text"
+                      className="ed-input"
+                      placeholder="Last name"
+                      {...register('lastName')}
+                    />
                   </div>
                 </div>
 
-                <button className="preg-pdf-button" onClick={downloadRegistrationPDF}>
-                  📄 Download Registration PDF
+                <div>
+                  <label className="ed-label" htmlFor="p-email">Email Address</label>
+                  <input
+                    id="p-email"
+                    type="email"
+                    className={`ed-input${errors.email ? ' error' : ''}`}
+                    placeholder="patient@domain.com"
+                    {...register('email', {
+                      required: 'Email is required',
+                      validate: (value) => isStrictValidEmail(value) || 'Please enter a valid email',
+                    })}
+                  />
+                  {errors.email && <span className="ed-error">{errors.email.message}</span>}
+                </div>
+
+                <div>
+                  <span className="ed-label">Gender</span>
+                  <div className="preg-gender-grid">
+                    <label className="preg-gender-box">
+                      <input type="radio" value="MALE" {...register('gender', { required: true })} />
+                      <span>Male</span>
+                    </label>
+                    <label className="preg-gender-box">
+                      <input type="radio" value="FEMALE" {...register('gender', { required: true })} />
+                      <span>Female</span>
+                    </label>
+                  </div>
+                  {errors.gender && <span className="ed-error">Gender is required</span>}
+                </div>
+
+                <div className="preg-2col">
+                  <div>
+                    <label className="ed-label" htmlFor="p-phone">Phone Number</label>
+                    <input
+                      id="p-phone"
+                      type="tel"
+                      className={`ed-input${errors.phone ? ' error' : ''}`}
+                      placeholder="+91 98765 43210"
+                      {...register('phone', {
+                        required: 'Phone is required',
+                        pattern: {
+                          value: /^[+]?[\d\s-]{10,}$/,
+                          message: 'Invalid phone number',
+                        },
+                      })}
+                    />
+                    {errors.phone && <span className="ed-error">{errors.phone.message}</span>}
+                  </div>
+
+                  <div>
+                    <label className="ed-label" htmlFor="p-clinicId">
+                      <span>Clinic ID</span>
+                      <button
+                        type="button"
+                        onClick={generateId}
+                        style={{
+                          background: 'none',
+                          border: 0,
+                          padding: 0,
+                          cursor: 'pointer',
+                          color: 'var(--red)',
+                          fontFamily: 'var(--mono)',
+                          fontSize: '10px',
+                          fontWeight: 600,
+                          textDecoration: 'underline',
+                        }}
+                      >
+                        {patientId ? 'Regenerate ↻' : 'Generate ID'}
+                      </button>
+                    </label>
+                    <input
+                      id="p-clinicId"
+                      type="number"
+                      className="ed-input"
+                      readOnly
+                      placeholder="Click Generate ID"
+                      {...register('clinicId', {
+                        required: 'Patient ID is required',
+                        valueAsNumber: true,
+                        min: { value: 1, message: 'Invalid ID' },
+                      })}
+                    />
+                    {errors.clinicId && <span className="ed-error">{errors.clinicId.message}</span>}
+                  </div>
+                </div>
+
+                <div className="preg-2col">
+                  <div>
+                    <label className="ed-label" htmlFor="p-birthDate">Birth Date</label>
+                    <input
+                      id="p-birthDate"
+                      type="date"
+                      className={`ed-input${errors.birthDate ? ' error' : ''}`}
+                      {...register('birthDate', { required: 'Birth date is required' })}
+                    />
+                    {errors.birthDate && <span className="ed-error">{errors.birthDate.message}</span>}
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: '12px' }}>
+                    <span style={{ fontFamily: 'var(--mono)', fontSize: '11px', color: 'var(--muted)' }}>
+                      {watchedFields.birthDate
+                        ? `CALCULATED AGE: ${calculateAge(watchedFields.birthDate)} YEARS`
+                        : 'SELECT BIRTH DATE TO COMPUTE AGE'}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="ed-btn"
+                  disabled={loading || !isValid || !patientId}
+                  style={{ width: '100%', marginTop: '8px' }}
+                >
+                  <span>{loading ? 'Registering Patient…' : 'Register Patient'}</span>
+                  <span aria-hidden="true">↗</span>
                 </button>
-                <button className="preg-continue-button" onClick={proceedToUpload}>
-                  Continue to Upload X-Ray →
+              </form>
+            </>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              <p className="section-number" style={{ color: 'var(--green)', margin: 0 }}>
+                <span className="live-dot" aria-hidden="true" />
+                Registration confirmed
+              </p>
+              <h2
+                style={{
+                  margin: 0,
+                  fontSize: 'clamp(34px, 4vw, 52px)',
+                  fontWeight: 560,
+                  letterSpacing: '-0.05em',
+                }}
+              >
+                {registeredPatient.firstName} {registeredPatient.lastName || ''}
+              </h2>
+
+              <div
+                style={{
+                  borderTop: '1px solid var(--line)',
+                  borderBottom: '1px solid var(--line)',
+                  padding: '20px 0',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gap: '16px',
+                  fontFamily: 'var(--mono)',
+                  fontSize: '11px',
+                }}
+              >
+                <div>
+                  <span style={{ display: 'block', color: 'var(--muted)', fontSize: '9px' }}>CLINIC ID</span>
+                  <strong style={{ fontSize: '18px' }}>#{registeredPatient.clinicId}</strong>
+                </div>
+                <div>
+                  <span style={{ display: 'block', color: 'var(--muted)', fontSize: '9px' }}>GENDER</span>
+                  <strong style={{ fontSize: '18px' }}>{registeredPatient.gender}</strong>
+                </div>
+                <div>
+                  <span style={{ display: 'block', color: 'var(--muted)', fontSize: '9px' }}>PHONE</span>
+                  <strong style={{ fontSize: '15px' }}>{registeredPatient.phone || 'N/A'}</strong>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                <button type="button" className="ed-btn" onClick={downloadRegistrationPDF}>
+                  <span>Download Receipt PDF</span>
+                  <span aria-hidden="true">↓</span>
+                </button>
+                <button
+                  type="button"
+                  className="ed-btn ed-btn--ghost"
+                  onClick={() =>
+                    navigate('/ImageUpload', { state: { clinicId: registeredPatient.clinicId }, replace: true })
+                  }
+                >
+                  <span>Proceed to Upload X-Ray</span>
+                  <span aria-hidden="true">→</span>
                 </button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
-
-      {loading && (
-        <div className="preg-loading-overlay">
-          <div className="preg-spinner-ring" />
-        </div>
-      )}
     </div>
   );
 }

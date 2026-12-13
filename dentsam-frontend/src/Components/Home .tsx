@@ -1,1018 +1,657 @@
-import { Link } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
-import { useTheme } from "../context/ThemeContext";
+import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import WebGLField from './WebGLField';
+import SampleOpgDemo from './SampleOpgDemo';
+import { CLASS_DATA } from '../config/constants';
+import { apiUrl } from '../config/api';
+import imgRadar from '../assets/1.png';
+import imgSignal from '../assets/2.png';
 
-function Counter({ value, duration = 1500 }: { value: string; duration?: number }) {
-  const [count, setCount] = useState(0);
-  const target = parseFloat(value);
-  const isFloat = value.includes('.');
-  const suffix = value.replace(/[0-9.]/g, '');
-
-  useEffect(() => {
-    if (isNaN(target)) return;
-    let startTimestamp: number | null = null;
-    const step = (timestamp: number) => {
-      if (!startTimestamp) startTimestamp = timestamp;
-      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-      setCount(progress * target);
-      if (progress < 1) {
-        window.requestAnimationFrame(step);
-      }
-    };
-    window.requestAnimationFrame(step);
-  }, [value, duration, target]);
-
-  if (isNaN(target)) return <span>{value}</span>;
-  return <span>{isFloat ? count.toFixed(1) : Math.floor(count)}{suffix}</span>;
+interface CapabilityItem {
+  index: string;
+  status: string;
+  palette: 'radar' | 'signal' | 'orbit' | 'soft';
+  eyebrow: string;
+  title: string;
+  summary: string;
+  to: string;
+  cta: string;
+  specs: string[];
 }
 
-// Intersection Observer hook for scroll-triggered animations
-function useInView(threshold = 0.15) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setInView(true);
-        obs.disconnect();
-      }
-    }, { threshold });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [threshold]);
-  return { ref, inView };
+const CAPABILITIES: CapabilityItem[] = [
+  {
+    index: '01',
+    status: 'YOLO11 + SAM',
+    palette: 'radar',
+    eyebrow: 'Panoramic X-ray scan',
+    title: 'OPG Detection',
+    summary:
+      'Upload a panoramic dental X-ray to highlight caries, fractures, impacted teeth, and periapical infections directly on the radiograph.',
+    to: '/ImageUpload',
+    cta: 'Open X-Ray Studio',
+    specs: [
+      'YOLO11 (best5.pt) bounding box detection across 6 dental conditions',
+      'MobileSAM polygon masks over affected teeth and roots',
+      'Live contrast, brightness, polarity invert, and fullscreen zoom',
+      'Save scan and report straight to a Clinic ID record',
+    ],
+  },
+  {
+    index: '02',
+    status: 'PDF & INR Quotes',
+    palette: 'signal',
+    eyebrow: 'Treatment billing',
+    title: 'Cost Analyzer',
+    summary:
+      'Turn detected findings into an editable INR treatment estimate, apply clinic discounts or insurance offsets, and print the patient PDF.',
+    to: '/CostAnalyzer',
+    cta: 'Open Cost Analyzer',
+    specs: [
+      'Maps scan findings to standard restorative and surgical procedures',
+      'Edit procedure names, notes, and min/max INR fee ranges inline',
+      'Supports percentage discounts and insurance deductions',
+      'Exports clean patient-ready diagnostic and quotation PDFs',
+    ],
+  },
+  {
+    index: '03',
+    status: 'Before / After',
+    palette: 'orbit',
+    eyebrow: 'Follow-up review',
+    title: 'Compare Scans',
+    summary:
+      'Compare earlier and follow-up OPGs with an interactive split slider or side-by-side layout to verify healing and treatment results.',
+    to: '/CompareXrays',
+    cta: 'Open Scan Comparator',
+    specs: [
+      'Drag split slider across pre-op and post-op radiographs',
+      'Switch between split overlay and side-by-side layout',
+      'Compare recorded findings and doctor notes per visit',
+      'Jump directly from any patient X-ray history page',
+    ],
+  },
+  {
+    index: '04',
+    status: 'Clinic Records',
+    palette: 'soft',
+    eyebrow: 'Patient charts',
+    title: 'Patient Dossier',
+    summary:
+      'Keep Clinic IDs, patient contact details, stored panoramic X-rays, and clinician notes organized in one searchable directory.',
+    to: '/MyPatients',
+    cta: 'Open Patient Directory',
+    specs: [
+      '6-digit Clinic ID generator with auto-fill during X-ray upload',
+      'Search and sort patients by name, age, or Clinic ID',
+      'Edit patient demographics or download registration receipts',
+      'Browse past OPGs with full-resolution lightbox view',
+    ],
+  },
+];
+
+const PIPELINE_STEPS = [
+  {
+    step: 'STEP 01',
+    title: 'Upload the panoramic OPG',
+    desc: 'Drop a JPEG, PNG, WEBP, or BMP radiograph into the viewer. Adjust contrast, brightness, or polarity before checking detections.',
+  },
+  {
+    step: 'STEP 02',
+    title: 'Review boxes and tooth masks',
+    desc: 'Toggle bounding boxes and MobileSAM segmentation masks, filter by class, and click any highlighted area to inspect confidence and clinical notes.',
+  },
+  {
+    step: 'STEP 03',
+    title: 'Save chart and download PDF',
+    desc: 'Link the scan to a patient Clinic ID, edit recommended procedures and INR pricing, and export the diagnostic report as a PDF.',
+  },
+];
+
+function CardArt({ palette }: { palette: CapabilityItem['palette'] }) {
+  if (palette === 'radar') {
+    return <img className="project-card__bg-img" src={imgRadar} alt="" loading="lazy" />;
+  }
+  if (palette === 'signal') {
+    return <img className="project-card__bg-img" src={imgSignal} alt="" loading="lazy" />;
+  }
+  if (palette === 'orbit') {
+    return (
+      <svg className="project-card__art" viewBox="0 0 600 420" fill="none" aria-hidden="true">
+        <circle cx="380" cy="175" r="115" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1" />
+        <circle
+          cx="380"
+          cy="175"
+          r="70"
+          stroke="currentColor"
+          strokeOpacity="0.45"
+          strokeWidth="1"
+          strokeDasharray="4 4"
+        />
+        <line x1="380" y1="28" x2="380" y2="322" stroke="#ff3126" strokeWidth="1.5" />
+        <circle cx="380" cy="175" r="10" stroke="currentColor" strokeWidth="1.5" fill="var(--card-bg, #ede8dc)" />
+        <circle cx="295" cy="135" r="3" fill="currentColor" />
+        <circle cx="462" cy="212" r="3" fill="#ff3126" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="project-card__art" viewBox="0 0 600 420" fill="none" aria-hidden="true">
+      <rect x="292" y="50" width="172" height="224" stroke="currentColor" strokeOpacity="0.18" strokeWidth="1" />
+      <path d="M 292 66 L 292 50 L 308 50" stroke="#ff3126" strokeWidth="1.5" />
+      <path d="M 448 274 L 464 274 L 464 258" stroke="#ff3126" strokeWidth="1.5" />
+      <path
+        d="M 378 68 C 340 68, 316 94, 314 126 C 312 152, 326 176, 332 204 C 336 226, 342 254, 354 256 C 364 258, 370 232, 378 214 C 386 232, 392 258, 402 256 C 414 254, 420 226, 424 204 C 430 176, 444 152, 442 126 C 440 94, 416 68, 378 68 Z"
+        stroke="currentColor"
+        strokeOpacity="0.48"
+        strokeWidth="1.4"
+      />
+      <line x1="378" y1="68" x2="378" y2="214" stroke="#ff3126" strokeOpacity="0.55" strokeDasharray="4 4" />
+      <circle cx="354" cy="256" r="3" fill="#ff3126" />
+    </svg>
+  );
 }
 
 export default function Home() {
-  const { theme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  const [subText, setSubText] = useState("");
-  const containerRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [activePreview, setActivePreview] = useState<CapabilityItem | null>(null);
+  const [selectedTier, setSelectedTier] = useState<'high' | 'medium' | 'low'>('high');
 
-  const { ref: howRef, inView: howInView } = useInView();
-  const { ref: trustRef, inView: trustInView } = useInView();
-
-  const heroChips = ['AI-assisted triage', 'Secure sign in', 'Patient-ready insights'];
-  const quickStats = [
-    { value: '98%', label: 'Accuracy' },
-    { value: '0.3s', label: 'Scan Time' },
-    { value: '12+', label: 'Diseases' },
-  ];
-
-  const howSteps = [
-    {
-      num: '01',
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="28" height="28">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="17 8 12 3 7 8" />
-          <line x1="12" y1="3" x2="12" y2="15" />
-        </svg>
-      ),
-      title: 'Upload X-Ray',
-      desc: 'Drag-and-drop or select a panoramic dental X-ray image directly from your device.',
-      color: '#3b82f6',
-    },
-    {
-      num: '02',
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="28" height="28">
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          <circle cx="11" cy="11" r="3" />
-        </svg>
-      ),
-      title: 'AI Analysis',
-      desc: 'YOLO11 + SAM instantly scans for 12+ dental conditions with sub-second inference.',
-      color: '#8b5cf6',
-    },
-    {
-      num: '03',
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="28" height="28">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-          <polyline points="14 2 14 8 20 8" />
-          <line x1="16" y1="13" x2="8" y2="13" />
-          <line x1="16" y1="17" x2="8" y2="17" />
-        </svg>
-      ),
-      title: 'Get Report',
-      desc: 'Receive a structured patient-ready diagnostic report with annotated findings.',
-      color: '#10b981',
-    },
-  ];
-
-  const trustBadges = [
-    { icon: '🔒', label: 'HIPAA-Ready' },
-    { icon: '🤖', label: 'YOLO11 + SAM' },
-    { icon: '☁️', label: 'Cloud Backed' },
-    { icon: '🦷', label: '12+ Diseases' },
-    { icon: '⚡', label: '0.3s Inference' },
-  ];
-
-  const isDark = theme === 'dark';
-  const fullText = "Advanced neural network for real-time dental disease detection. Upload X-rays. Get instant AI diagnosis. Improve patient outcomes.";
+  const [aiQuestion, setAiQuestion] = useState('');
+  const [aiReply, setAiReply] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-    setIsLoggedIn(!!token);
-
-    setMounted(true);
-
-    let index = 0;
-    const typeInterval = setInterval(() => {
-      setSubText(fullText.substring(0, index));
-      index++;
-      if (index > fullText.length) {
-        clearInterval(typeInterval);
-      }
-    }, 15);
-
-    return () => {
-      clearInterval(typeInterval);
-    };
+    setIsLoggedIn(!!(localStorage.getItem('token') || sessionStorage.getItem('token')));
   }, []);
 
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.querySelectorAll('.ed-reveal').forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { rootMargin: '0px 0px -6%', threshold: 0.08 }
+    );
+    const targets = document.querySelectorAll('.ed-reveal');
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActivePreview(null);
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, []);
+
+  const handleQuickAiSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = aiQuestion.trim();
+    if (!q || aiLoading) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const res = await axios.post(apiUrl('/api/chat'), { message: q });
+      setAiReply(res.data.reply);
+    } catch {
+      setAiError('Could not reach the backend chat service right now. Please try again shortly.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const conditions = Object.entries(CLASS_DATA);
+
   return (
-    <div ref={containerRef} className={`home-root ${mounted ? 'mounted' : ''}`} data-dark={isDark}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap');
-
-        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&display=swap');
-        .home-root {
-          min-height: calc(100dvh - var(--navbar-h));
-          background: var(--app-bg);
-          font-family: 'Inter', sans-serif;
-          overflow-x: hidden;
-          position: relative;
-          transition: background 0.3s ease;
-        }
-
-        /* Using global theme variables from index.css */
-
-        .corner {
-          position: fixed; width: 36px; height: 36px;
-          pointer-events: none; z-index: 50;
-        }
-        .corner::before, .corner::after {
-          content:''; position:absolute;
-          background: var(--app-accent); opacity: 0.35;
-        }
-        .corner::before { width:100%; height:1px; }
-        .corner::after  { width:1px; height:100%; }
-        .corner-tl { top:20px; left:20px; }
-        .corner-tr { top:20px; right:20px; transform:scaleX(-1); }
-        .corner-bl { bottom:20px; left:20px; transform:scaleY(-1); }
-        .corner-br { bottom:20px; right:20px; transform:scale(-1); }
-
-        .status-bar {
-          position: fixed; top:0; left:0; right:0; height:44px;
-          display:flex; align-items:center; justify-content:space-between;
-          padding:0 32px; z-index:200;
-          pointer-events: none;
-        }
-        .status-left, .status-right {
-          display:flex; align-items:center; gap:18px;
-          font-family:'monospace',monospace; font-size:0.62rem;
-          color: var(--app-muted); letter-spacing:0.1em; text-transform:uppercase;
-        }
-        .status-dot {
-          width:5px; height:5px;
-          background: var(--app-accent);
-          border-radius:50%;
-          animation: pulseDot 2s infinite;
-          box-shadow: 0 0 6px var(--app-accent);
-        }
-
-        .main-layout {
-          min-height:calc(100dvh - var(--navbar-h));
-          display:flex; align-items:center; justify-content:center;
-          position:relative; z-index:10;
-          padding:clamp(1.5rem,5vw,3.75rem) clamp(1rem,4vw,2.5rem);
-        }
-
-        .content-wrapper {
-          max-width:min(1440px,100%); width:100%;
-          display:grid;
-          grid-template-columns:minmax(0,1.1fr) minmax(340px,0.9fr);
-          gap:clamp(28px,8vw,120px); align-items:center;
-        }
-
-        .text-side {
-          opacity:0; transform:translateX(-32px);
-          transition:opacity 0.9s cubic-bezier(0.16,1,0.3,1),transform 0.9s cubic-bezier(0.16,1,0.3,1);
-        }
-        .mounted .text-side { opacity:1; transform:translateX(0); }
-
-        .hero-panel {
-          position:relative;
-          padding:40px 36px 44px;
-          border:1px solid var(--app-border);
-          border-radius:28px;
-          background: var(--app-surface-glass);
-          backdrop-filter: blur(20px);
-          box-shadow: var(--app-shadow-lg), 0 0 0 1px var(--app-glass-border, rgba(255,255,255,0.5));
-          transition:transform 0.35s ease,box-shadow 0.35s ease,border-color 0.35s ease;
-          overflow: hidden;
-        }
-        /* Mesh grid overlay */
-        .hero-panel::before {
-          content:'';
-          position:absolute; inset:0; border-radius:28px;
-          background-image:
-            linear-gradient(var(--app-border) 1px, transparent 1px),
-            linear-gradient(90deg, var(--app-border) 1px, transparent 1px);
-          background-size: 36px 36px;
-          opacity: 0.35;
-          pointer-events:none;
-        }
-        /* Aurora gradient corners */
-        .hero-panel::after {
-          content: '';
-          position: absolute; inset: 0; border-radius: 28px;
-          background:
-            radial-gradient(ellipse 50% 40% at 0% 0%, var(--aurora-1, rgba(8,145,178,0.18)) 0%, transparent 60%),
-            radial-gradient(ellipse 40% 40% at 100% 100%, var(--aurora-2, rgba(124,58,237,0.12)) 0%, transparent 60%);
-          pointer-events: none;
-        }
-        .hero-panel > * { position:relative; z-index:1; }
-        .hero-panel:hover {
-          transform:translateY(-6px);
-          border-color: var(--app-border-glow);
-          box-shadow: var(--app-shadow-lg),
-            0 0 0 1px var(--app-border-glow),
-            0 48px 80px rgba(8,145,178,0.12),
-            0 0 60px var(--app-accent-glow);
-        }
-
-        .eyebrow {
-          display:inline-flex; align-items:center; gap:8px;
-          font-family:'monospace',monospace; font-size:0.68rem; font-weight:500;
-          color: var(--app-accent); letter-spacing:0.15em; text-transform:uppercase;
-          margin-bottom:22px; opacity:0; transform:translateY(10px);
-          transition:opacity 0.6s ease 0.3s,transform 0.6s ease 0.3s;
-        }
-        .mounted .eyebrow { opacity:1; transform:translateY(0); }
-        .eyebrow-line { width:26px; height:1px; background: var(--app-accent); }
-
-        .hero-title {
-          font-family: 'Syne', sans-serif;
-          font-size:clamp(3.5rem,7.5vw,6.5rem); font-weight:800;
-          line-height:0.92; letter-spacing:-0.04em;
-          color: var(--app-text); margin-bottom:10px; overflow:hidden;
-        }
-        .hero-title .line {
-          display:block; opacity:0; transform:translateY(100%);
-          transition:opacity 0.7s ease,transform 0.7s cubic-bezier(0.16,1,0.3,1);
-        }
-        .mounted .hero-title .line-1 { opacity:1; transform:translateY(0); transition-delay:0.1s; }
-        .mounted .hero-title .line-2 { opacity:1; transform:translateY(0); transition-delay:0.22s; }
-        .hero-title .accent {
-          background: linear-gradient(135deg,
-            var(--app-accent) 0%,
-            var(--app-neon-violet, #8b5cf6) 45%,
-            var(--app-neon-cyan, #22d3ee) 80%,
-            var(--app-accent) 100%
-          );
-          background-size: 300% auto;
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-          animation: heroGradFlow 5s linear infinite;
-          display: inline-block;
-          filter: drop-shadow(0 0 20px var(--app-accent-glow));
-        }
-        @keyframes heroGradFlow {
-          0%   { background-position: 0% center; }
-          50%  { background-position: 150% center; }
-          100% { background-position: 300% center; }
-        }
-
-        .hero-sub {
-          font-family:'monospace',monospace; font-size:0.78rem; font-weight:300;
-          color: var(--app-muted); letter-spacing:0.04em;
-          margin-bottom:38px; line-height:1.75; max-width:380px;
-          opacity:0; transform:translateY(14px);
-          transition:opacity 0.7s ease 0.5s,transform 0.7s ease 0.5s;
-        }
-        .mounted .hero-sub { opacity:1; transform:translateY(0); }
-
-        .hero-chips {
-          display:flex; flex-wrap:wrap; gap:8px; margin-bottom:24px;
-        }
-        .hero-chip {
-          display:inline-flex; align-items:center; gap:7px;
-          padding:7px 12px; border-radius:999px;
-          border:1px solid var(--app-border);
-          background: var(--app-surface-2);
-          color: var(--app-text-secondary);
-          font-family:'monospace',monospace; font-size:0.66rem;
-          letter-spacing:0.08em; text-transform:uppercase;
-          transition:all 0.2s ease;
-        }
-        .hero-chip::before {
-          content:''; width:5px; height:5px; border-radius:50%;
-          background: var(--app-accent);
-          box-shadow: 0 0 8px var(--app-accent);
-        }
-        .hero-chip:hover {
-          transform:translateY(-2px);
-          border-color: rgba(8,145,178,0.3);
-          background: var(--app-accent-glow);
-          color: var(--app-accent);
-        }
-
-        .cta-row {
-          display:flex; align-items:center; gap:12px; flex-wrap:wrap;
-          opacity:0; transform:translateY(14px);
-          transition:opacity 0.7s ease 0.65s,transform 0.7s ease 0.65s;
-        }
-        .mounted .cta-row { opacity:1; transform:translateY(0); }
-
-        .btn-join {
-          display:inline-flex; align-items:center; gap:9px;
-          padding:14px 30px;
-          background: var(--app-button-bg);
-          color: var(--app-button-text);
-          font-family:'Inter',sans-serif; font-size:0.88rem; font-weight:700;
-          letter-spacing:0.05em; text-transform:uppercase; text-decoration:none;
-          border:none; border-radius:10px; cursor:pointer; overflow:hidden;
-          position:relative;
-          box-shadow: 0 4px 18px var(--app-accent-glow), 0 0 0 1px rgba(8,145,178,0.15);
-          transition:transform 0.22s,box-shadow 0.22s,background 0.22s;
-        }
-        .btn-join::after {
-          content:''; position:absolute; inset:0;
-          background:rgba(255,255,255,0.12);
-          transform:translateX(-105%) skewX(-8deg);
-          transition:transform 0.35s cubic-bezier(0.16,1,0.3,1);
-        }
-        .btn-join:hover::after { transform:translateX(105%) skewX(-8deg); }
-        .btn-join:hover {
-          background: var(--app-button-hover);
-          box-shadow: 0 10px 28px var(--app-accent-glow), 0 0 0 1px rgba(8,145,178,0.25);
-          transform:translateY(-3px);
-        }
-        .btn-join-text, .btn-join-arrow { position:relative; z-index:1; }
-        .btn-join-arrow { transition:transform 0.2s; }
-        .btn-join:hover .btn-join-arrow { transform:translateX(4px); }
-
-        .btn-login {
-          display:inline-flex; align-items:center; gap:9px;
-          padding:14px 28px;
-          background: transparent;
-          color: var(--app-text);
-          font-family:'Inter',sans-serif; font-size:0.88rem; font-weight:600;
-          letter-spacing:0.05em; text-transform:uppercase; text-decoration:none;
-          border:1.5px solid var(--app-border); border-radius:10px; cursor:pointer;
-          transition:all 0.22s;
-        }
-        .btn-login:hover {
-          border-color: var(--app-accent);
-          color: var(--app-accent);
-          background: var(--app-accent-glow);
-          transform:translateY(-3px);
-        }
-        .btn-login-text, .btn-login-arrow { position:relative; z-index:1; }
-        .btn-login-arrow { color: var(--app-muted); transition:transform 0.2s,color 0.2s; }
-        .btn-login:hover .btn-login-arrow { transform:translateX(4px); color: var(--app-accent); }
-
-        .action-strip {
-          display:flex; gap:8px; margin-top:16px; flex-wrap:wrap;
-        }
-        .action-pill {
-          padding:7px 12px; border-radius:999px;
-          background: var(--app-surface-2);
-          border:1px solid var(--app-border);
-          color: var(--app-muted);
-          font-family:'monospace',monospace; font-size:0.65rem;
-          letter-spacing:0.08em; text-transform:uppercase;
-          transition:all 0.2s;
-        }
-        .action-pill:hover {
-          transform:translateY(-2px);
-          border-color: rgba(8,145,178,0.25);
-          color: var(--app-accent);
-          background: var(--app-accent-glow);
-        }
-
-        .stats-row {
-          display:flex; gap:36px; margin-top:48px; padding-top:28px;
-          border-top:1px solid var(--app-border);
-          opacity:0; transition:opacity 0.7s ease 0.85s; flex-wrap:wrap;
-        }
-        .mounted .stats-row { opacity:1; }
-        .stat { display:flex; flex-direction:column; gap:4px; min-width:80px; transition:transform 0.22s; }
-        .stat:hover { transform:translateY(-3px); }
-        .stat-num {
-          font-family:'Inter',sans-serif;
-          font-size:1.75rem; font-weight:800;
-          background: linear-gradient(135deg, var(--app-text) 50%, var(--app-accent) 100%);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-          letter-spacing:-0.03em; line-height:1;
-        }
-        .stat-label {
-          font-family:'monospace',monospace; font-size:0.62rem;
-          color: var(--app-muted); letter-spacing:0.1em; text-transform:uppercase;
-        }
-
-        /* Visual side */
-        .visual-side {
-          position:relative; height:500px;
-          opacity:0; transform:translateX(36px);
-          transition:opacity 0.9s cubic-bezier(0.16,1,0.3,1) 0.2s,transform 0.9s cubic-bezier(0.16,1,0.3,1) 0.2s;
-        }
-        .mounted .visual-side { opacity:1; transform:translateX(0); }
-        .visual-side:hover .tooth-svg { filter: drop-shadow(0 0 72px var(--app-accent-glow)); }
-        .visual-side:hover .data-card { transform:translateY(-4px); border-color:rgba(8,145,178,0.32); }
-
-        .tooth-display { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
-        .tooth-svg {
-          width:260px; height:260px;
-          filter: drop-shadow(0 0 48px var(--app-accent-glow));
-          animation:floatTooth2 6s ease-in-out infinite;
-          transition:filter 0.35s;
-        }
-        @keyframes floatTooth2 {
-          0%,100%{transform:translateY(0)rotate(0deg)}
-          33%{transform:translateY(-14px)rotate(1deg)}
-          66%{transform:translateY(7px)rotate(-1deg)}
-        }
-
-        .orbit-ring {
-          position:absolute; top:50%; left:50%;
-          width:340px; height:340px; margin:-170px 0 0 -170px;
-          border:1px dashed var(--app-border); border-radius:50%;
-          animation:spinRing 20s linear infinite;
-        }
-        .orbit-ring-2 {
-          width:420px; height:420px; margin:-210px 0 0 -210px;
-          border-style:solid; border-color: var(--app-border);
-          animation-duration:34s; animation-direction:reverse;
-        }
-        @keyframes spinRing { to{transform:rotate(360deg)} }
-        .orbit-dot {
-          position:absolute; top:-4px; left:50%;
-          width:8px; height:8px;
-          background: var(--app-accent); border-radius:50%; margin-left:-4px;
-          box-shadow:0 0 12px var(--app-accent);
-        }
-
-        .data-card {
-          position:absolute;
-          background: var(--app-surface);
-          border:1px solid var(--app-border);
-          border-radius:12px; padding:12px 16px;
-          font-family:'monospace',monospace;
-          backdrop-filter:blur(12px);
-          box-shadow: var(--app-shadow);
-          transition:all 0.25s;
-          min-width: 140px;
-        }
-        .data-card-1 { top:56px; right:0; animation:floatC1 7s ease-in-out infinite; }
-        .data-card-2 { bottom:72px; left:0; animation:floatC2 8s ease-in-out infinite 1s; }
-        @keyframes floatC1{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
-        @keyframes floatC2{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}
-
-        .card-label { font-size:0.6rem; color: var(--app-muted); letter-spacing:0.12em; text-transform:uppercase; margin-bottom:5px; }
-        .card-value { font-size:1.05rem; font-weight:500; color: var(--app-text); }
-        .card-value .hl { color: var(--app-accent); }
-        .card-bar-row { display:flex; gap:3px; margin-top:9px; }
-        .card-bar { height:3px; border-radius:2px; background: var(--app-border); flex:1; }
-        .card-bar.on { background: var(--app-accent); }
-
-
-
-        /* ── Particle Field ── */
-        .home-particles {
-          position: fixed;
-          inset: 0;
-          pointer-events: none;
-          z-index: 0;
-          overflow: hidden;
-        }
-        .hp {
-          position: absolute;
-          border-radius: 50%;
-          background: var(--app-accent);
-          opacity: 0;
-          animation: hpDrift var(--hp-dur, 10s) linear var(--hp-del, 0s) infinite;
-        }
-        @keyframes hpDrift {
-          0%   { transform: translateY(105vh) scale(0.3); opacity: 0; }
-          8%   { opacity: var(--hp-op, 0.35); }
-          92%  { opacity: var(--hp-op, 0.35); }
-          100% { transform: translateY(-12vh) scale(1.1); opacity: 0; }
-        }
-
-        /* ── AI Badge ── */
-        .ai-badge {
-          display: inline-flex; align-items: center; gap: 7px;
-          padding: 5px 12px 5px 10px; border-radius: 999px;
-          background: linear-gradient(135deg, rgba(8,145,178,0.12), rgba(124,58,237,0.1));
-          border: 1px solid rgba(8,145,178,0.22);
-          color: var(--app-accent);
-          font-family: monospace; font-size: 0.62rem;
-          font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase;
-          margin-bottom: 18px; width: fit-content;
-          animation: fadeUp 0.6s ease 0.7s both;
-        }
-        .ai-badge-dot {
-          width: 6px; height: 6px; border-radius: 50%;
-          background: var(--app-accent); flex-shrink: 0;
-          box-shadow: 0 0 8px var(--app-accent);
-          animation: pulseDot 1.8s ease-in-out infinite;
-        }
-
-        /* ── Typing Cursor ── */
-        .type-cursor {
-          display: inline-block;
-          width: 2px;
-          height: 0.85em;
-          background: var(--app-accent);
-          margin-left: 2px;
-          vertical-align: middle;
-          border-radius: 1px;
-          animation: cursorBlink 0.85s step-end infinite;
-        }
-        @keyframes cursorBlink {
-          0%,100% { opacity: 1; }
-          50%      { opacity: 0; }
-        }
-
-        /* ── HOW IT WORKS SECTION ── */
-        .hiw-section {
-          position: relative;
-          z-index: 10;
-          padding: clamp(4rem, 8vw, 7rem) clamp(1rem, 4vw, 2.5rem);
-          background: var(--app-surface);
-          border-top: 1px solid var(--app-border);
-          border-bottom: 1px solid var(--app-border);
-        }
-        .hiw-inner {
-          max-width: min(1280px,100%);
-          margin: 0 auto;
-        }
-        .hiw-header {
-          text-align: center;
-          margin-bottom: clamp(2.5rem, 5vw, 4rem);
-          opacity: 0;
-          transform: translateY(24px);
-          transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.16,1,0.3,1);
-        }
-        .hiw-header.in-view { opacity: 1; transform: translateY(0); }
-        .hiw-grid {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 24px;
-          position: relative;
-        }
-        .hiw-step {
-          background: var(--app-surface-glass);
-          border: 1px solid var(--app-border);
-          border-radius: 20px;
-          padding: 32px 28px;
-          position: relative;
-          overflow: hidden;
-          backdrop-filter: blur(12px);
-          opacity: 0;
-          transform: translateY(28px);
-          transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.16,1,0.3,1),
-                      box-shadow 0.28s ease, border-color 0.28s ease;
-        }
-        .hiw-step.in-view { opacity: 1; transform: translateY(0); }
-        .hiw-step:hover {
-          transform: translateY(-6px);
-          border-color: var(--step-color, var(--app-accent));
-          box-shadow: 0 20px 48px rgba(0,0,0,0.08), 0 0 0 1px color-mix(in srgb, var(--step-color, var(--app-accent)) 20%, transparent);
-        }
-        .hiw-step::before {
-          content: '';
-          position: absolute;
-          top: 0; left: 0; right: 0;
-          height: 3px;
-          background: var(--step-color, var(--app-accent));
-          opacity: 0;
-          transition: opacity 0.28s;
-          border-radius: 20px 20px 0 0;
-        }
-        .hiw-step:hover::before { opacity: 1; }
-        .hiw-step-num {
-          font-family: monospace;
-          font-size: 0.65rem;
-          color: var(--step-color, var(--app-accent));
-          letter-spacing: 0.15em;
-          text-transform: uppercase;
-          margin-bottom: 16px;
-          opacity: 0.75;
-        }
-        .hiw-icon-wrap {
-          width: 60px; height: 60px;
-          border-radius: 16px;
-          display: flex; align-items: center; justify-content: center;
-          background: color-mix(in srgb, var(--step-color, var(--app-accent)) 12%, transparent);
-          color: var(--step-color, var(--app-accent));
-          margin-bottom: 20px;
-          transition: all 0.28s;
-          box-shadow: 0 4px 16px color-mix(in srgb, var(--step-color, var(--app-accent)) 18%, transparent);
-        }
-        .hiw-step:hover .hiw-icon-wrap {
-          transform: scale(1.1) rotate(-6deg);
-          background: color-mix(in srgb, var(--step-color, var(--app-accent)) 20%, transparent);
-        }
-        .hiw-title {
-          font-family: 'Inter', sans-serif;
-          font-size: 1.15rem; font-weight: 700;
-          color: var(--app-text);
-          margin-bottom: 10px;
-          letter-spacing: -0.01em;
-        }
-        .hiw-desc {
-          font-family: monospace;
-          font-size: 0.78rem; font-weight: 300;
-          color: var(--app-muted);
-          line-height: 1.75;
-        }
-        /* Step connector line */
-        .hiw-connector {
-          position: absolute;
-          top: 48px;
-          left: calc(33.33% + 12px);
-          width: calc(33.33% - 24px);
-          height: 1px;
-          background: linear-gradient(90deg, var(--app-border), var(--app-accent), var(--app-border));
-          pointer-events: none;
-          z-index: 2;
-          opacity: 0;
-          transition: opacity 0.6s ease 0.3s;
-        }
-        .hiw-connector-2 {
-          left: calc(66.66% + 12px);
-        }
-        .hiw-section.in-view .hiw-connector { opacity: 0.5; }
-        .hiw-connector-dot {
-          position: absolute;
-          top: -3px; left: 50%;
-          width: 7px; height: 7px;
-          border-radius: 50%;
-          background: var(--app-accent);
-          box-shadow: 0 0 10px var(--app-accent);
-          transform: translateX(-50%);
-          animation: pulseDot 2s ease-in-out infinite;
-        }
-
-        /* ── TRUST STRIP SECTION ── */
-        .trust-section {
-          position: relative;
-          z-index: 10;
-          padding: 2.5rem clamp(1rem, 4vw, 2.5rem);
-          border-bottom: 1px solid var(--app-border);
-          overflow: hidden;
-        }
-        .trust-inner {
-          max-width: min(1280px,100%);
-          margin: 0 auto;
-          text-align: center;
-        }
-        .trust-label {
-          font-family: monospace;
-          font-size: 0.65rem;
-          color: var(--app-muted);
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
-          margin-bottom: 1.5rem;
-          opacity: 0;
-          transition: opacity 0.6s ease;
-        }
-        .trust-label.in-view { opacity: 1; }
-        /* Marquee overrides */
-        .trust-marquee-wrapper {
-          overflow: hidden;
-          position: relative;
-          opacity: 0;
-          transition: opacity 0.7s ease 0.2s;
-        }
-        .trust-marquee-wrapper.in-view { opacity: 1; }
-        .trust-marquee-wrapper::before,
-        .trust-marquee-wrapper::after {
-          content: '';
-          position: absolute;
-          top: 0; bottom: 0;
-          width: 80px;
-          z-index: 2;
-          pointer-events: none;
-        }
-        .trust-marquee-wrapper::before {
-          left: 0;
-          background: linear-gradient(90deg, var(--app-bg), transparent);
-        }
-        .trust-marquee-wrapper::after {
-          right: 0;
-          background: linear-gradient(-90deg, var(--app-bg), transparent);
-        }
-        .trust-marquee-track {
-          display: flex;
-          gap: 1rem;
-          width: max-content;
-          animation: trustMarquee 25s linear infinite;
-        }
-        .trust-marquee-track:hover { animation-play-state: paused; }
-        @keyframes trustMarquee {
-          0%   { transform: translateX(0); }
-          100% { transform: translateX(-50%); }
-        }
-        .trust-chip {
-          display: inline-flex; align-items: center; gap: 0.5rem;
-          font-family: monospace;
-          font-size: 0.7rem; font-weight: 600;
-          color: var(--app-muted);
-          letter-spacing: 0.08em; text-transform: uppercase;
-          border: 1px solid var(--app-border);
-          padding: 0.55rem 1.25rem;
-          border-radius: 999px;
-          background: var(--app-surface);
-          transition: all 0.25s ease;
-          cursor: default;
-          white-space: nowrap;
-          box-shadow: var(--app-shadow-sm);
-        }
-        .trust-chip:hover {
-          color: var(--app-accent);
-          border-color: var(--app-border-glow);
-          background: var(--app-accent-glow);
-          transform: translateY(-2px);
-          box-shadow: 0 4px 16px var(--app-accent-glow);
-        }
-        .trust-chip .chip-icon { font-size: 1rem; }
-
-        @media(max-width:1100px){
-          .content-wrapper{ grid-template-columns:1fr; }
-          .visual-side{ order:-1; width:100%; height:min(44vw,380px); max-width:560px; justify-self:center; }
-          .hero-panel{ max-width:100%; }
-          .hiw-grid{ grid-template-columns:1fr; }
-          .hiw-connector { display: none; }
-        }
-        @media(max-width:768px){
-          .main-layout{ padding:20px 14px 40px; }
-          .hero-panel{ padding:22px 18px 24px; border-radius:18px; }
-          .hero-title{ font-size:clamp(2.8rem,13vw,4.5rem); }
-          .cta-row{ flex-direction:column; align-items:stretch; }
-          .btn-join,.btn-login{ width:100%; justify-content:center; }
-          .stats-row{ gap:18px; }
-          .stat-num{ font-size:1.45rem; }
-          .visual-side{ height:300px; }
-          .hiw-section{ padding:3rem 1rem; }
-        }
-      `}</style>
-
-      {/* Particle Field */}
-      <div className="home-particles" aria-hidden="true">
-        {[
-          { x: '7%', s: 3, dur: 9, del: 0, op: 0.28 },
-          { x: '14%', s: 4, dur: 13, del: 2.1, op: 0.22 },
-          { x: '22%', s: 2, dur: 10, del: 4.5, op: 0.35 },
-          { x: '31%', s: 5, dur: 8, del: 1.2, op: 0.18 },
-          { x: '39%', s: 3, dur: 12, del: 6.8, op: 0.30 },
-          { x: '48%', s: 2, dur: 11, del: 0.6, op: 0.25 },
-          { x: '55%', s: 6, dur: 14, del: 3.3, op: 0.15 },
-          { x: '63%', s: 3, dur: 9, del: 7.1, op: 0.28 },
-          { x: '72%', s: 4, dur: 10, del: 1.8, op: 0.22 },
-          { x: '79%', s: 2, dur: 13, del: 5.5, op: 0.33 },
-          { x: '86%', s: 5, dur: 8, del: 2.9, op: 0.18 },
-          { x: '92%', s: 3, dur: 12, del: 4.0, op: 0.26 },
-        ].map((p, i) => (
-          <div
-            key={i}
-            className="hp"
-            style={{
-              left: p.x,
-              width: `${p.s}px`,
-              height: `${p.s}px`,
-              '--hp-dur': `${p.dur}s`,
-              '--hp-del': `${p.del}s`,
-              '--hp-op': p.op,
-            } as React.CSSProperties}
-          />
-        ))}
-      </div>
-
-      <div className="corner corner-tl" />
-      <div className="corner corner-tr" />
-      <div className="corner corner-bl" />
-      <div className="corner corner-br" />
-
-      <div className="status-bar">
-        <div className="status-left">
-          <div className="status-dot" />
-          <span>DentSAM v2.1</span>
+    <div>
+      {/* ── HERO ── */}
+      <section className="hero founder-hero" aria-labelledby="hero-title">
+        <WebGLField mode={0} />
+        <div className="hero-index">
+          <span>DentSAM · Dental OPG Platform</span>
+          <span>YOLO11 · MOBILESAM · CLINICAL CHARTS</span>
         </div>
-        <div className="status-right">
-          <span>SYSTEM ONLINE</span>
-          <span>MODEL READY</span>
-          <div className="status-dot" />
-        </div>
-      </div>
 
-
-
-      {/* ── HERO SECTION ── */}
-      <div className="main-layout">
-        <div className="content-wrapper">
-
-          <div className="text-side">
-            <div className="hero-panel">
-              <div className="ai-badge">
-                <div className="ai-badge-dot" />
-                Powered by YOLO11 + SAM
-              </div>
-
-              <div className="eyebrow">
-                <div className="eyebrow-line" />
-                AI Dental Intelligence
-              </div>
-
-              <div className="hero-chips">
-                {heroChips.map((chip, ci) => (
-                  <span key={chip} className="hero-chip" style={{ animationDelay: `${0.2 + ci * 0.1}s` }}>{chip}</span>
-                ))}
-              </div>
-
-              <h1 className="hero-title">
-                <span className="line line-1">Dent</span>
-                <span className="line line-2"><span className="accent">SAM</span></span>
-              </h1>
-
-              <p className="hero-sub" style={{ minHeight: '3.5rem' }}>
-                {subText}<span className="type-cursor" />
+        <div className="hero-copy">
+          <p className="kicker">
+            <span className="live-dot" aria-hidden="true" />
+            Dental radiograph workspace
+          </p>
+          <h1 id="hero-title">
+            Read panoramic
+            <br />
+            X-rays faster.
+          </h1>
+          <div className="hero-bottom">
+            <div>
+              <p>
+                Upload an OPG scan, inspect flagged caries, fractures, and infections on an
+                interactive canvas, and save the PDF report directly to the patient’s chart.
               </p>
-
-              <div className="cta-row">
+              <div className="hero-actions">
                 {isLoggedIn ? (
-                  <Link to="/MainFunctions" className="btn-join">
-                    <span className="btn-join-text">Go to Dashboard</span>
-                    <span className="btn-join-arrow">→</span>
-                  </Link>
+                  <>
+                    <Link to="/MainFunctions" className="ed-btn">
+                      <span>Open Workspace</span>
+                      <span aria-hidden="true">↗</span>
+                    </Link>
+                    <Link to="/ImageUpload" className="ed-btn ed-btn--ghost">
+                      <span>Upload X-Ray</span>
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                  </>
                 ) : (
                   <>
-                    <Link to="/Register" className="btn-join">
-                      <span className="btn-join-text">Join Now</span>
-                      <span className="btn-join-arrow">→</span>
+                    <Link to="/Register" className="ed-btn">
+                      <span>Register Clinic</span>
+                      <span aria-hidden="true">↗</span>
                     </Link>
-                    <Link to="/Login" className="btn-login">
-                      <span className="btn-login-text">Login</span>
-                      <span className="btn-login-arrow">→</span>
+                    <Link to="/Login" className="ed-btn ed-btn--ghost">
+                      <span>Doctor Login</span>
+                      <span aria-hidden="true">→</span>
                     </Link>
                   </>
                 )}
               </div>
-
-              <div className="action-strip">
-                <span className="action-pill">Live detection</span>
-                <span className="action-pill">Secure patient flow</span>
-                <span className="action-pill">Cloud-backed reports</span>
-              </div>
-
-              <div className="stats-row">
-                {quickStats.map((stat) => (
-                  <div className="stat" key={stat.label}>
-                    <div className="stat-num">
-                      <Counter value={stat.value} />
-                    </div>
-                    <div className="stat-label">{stat.label}</div>
-                  </div>
-                ))}
-              </div>
             </div>
+            <a className="round-link" href="#modules">
+              <span>View<br />modules</span>
+              <span aria-hidden="true">↓</span>
+            </a>
           </div>
-
-          <div className="visual-side">
-            <div className="tooth-display">
-              <div className="orbit-ring"><div className="orbit-dot" /></div>
-              <div className="orbit-ring orbit-ring-2">
-                <div className="orbit-dot" style={{ opacity: 0.5 }} />
-              </div>
-
-              <svg className="tooth-svg" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <defs>
-                  <linearGradient id="tG" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#e8e0d0" stopOpacity="0.9" />
-                    <stop offset="100%" stopColor="#c8bfa8" stopOpacity="0.7" />
-                  </linearGradient>
-                  <linearGradient id="gG" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--app-accent)" stopOpacity="0.8" />
-                    <stop offset="100%" stopColor="var(--app-accent)" stopOpacity="0" />
-                  </linearGradient>
-                  <filter id="glow">
-                    <feGaussianBlur stdDeviation="3" result="blur" />
-                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-                  </filter>
-                </defs>
-                <path d="M100 20 C75 20,55 35,50 55 C45 72,48 85,52 100 C56 115,58 130,60 150 C62 165,68 178,80 180 C88 181,93 175,96 165 L100 148 L104 165 C107 175,112 181,120 180 C132 178,138 165,140 150 C142 130,144 115,148 100 C152 85,155 72,150 55 C145 35,125 20,100 20Z"
-                  fill="url(#tG)" stroke="var(--app-accent)" strokeWidth="0.8" filter="url(#glow)" strokeOpacity="0.3" />
-                <path d="M96 148 L96 178" stroke="rgba(0,0,0,0.1)" strokeWidth="1" />
-                <path d="M104 148 L104 178" stroke="rgba(0,0,0,0.1)" strokeWidth="1" />
-                <path d="M80 30 C72 38,68 50,70 62" stroke="white" strokeWidth="3" strokeLinecap="round" opacity="0.4" />
-                <rect x="48" y="70" width="104" height="2" fill="url(#gG)" opacity="0.9">
-                  <animate attributeName="y" values="30;175;30" dur="3s" repeatCount="indefinite" />
-                  <animate attributeName="opacity" values="0;0.9;0" dur="3s" repeatCount="indefinite" />
-                </rect>
-                <circle cx="85" cy="80" r="6" fill="none" stroke="#f43f5e" strokeWidth="1.5" opacity="0.85">
-                  <animate attributeName="r" values="6;10;6" dur="2s" repeatCount="indefinite" />
-                  <animate attributeName="opacity" values="0.85;0.3;0.85" dur="2s" repeatCount="indefinite" />
-                </circle>
-                <circle cx="85" cy="80" r="2" fill="#f43f5e" opacity="0.9" />
-                <circle cx="115" cy="95" r="5" fill="none" stroke="var(--app-accent)" strokeWidth="1.5" opacity="0.7">
-                  <animate attributeName="r" values="5;8;5" dur="2.5s" repeatCount="indefinite" />
-                  <animate attributeName="opacity" values="0.7;0.2;0.7" dur="2.5s" repeatCount="indefinite" />
-                </circle>
-                <circle cx="115" cy="95" r="2" fill="var(--app-accent)" opacity="0.9" />
-              </svg>
-            </div>
-
-            <div className="data-card data-card-1">
-              <div className="card-label">Detection</div>
-              <div className="card-value"><span className="hl">Cavity</span> Found</div>
-              <div className="card-bar-row">
-                {[1, 1, 1, 1, 0, 0, 0].map((a, i) => <div key={i} className={`card-bar ${a ? 'on' : ''}`} />)}
-              </div>
-            </div>
-
-            <div className="data-card data-card-2">
-              <div className="card-label">Confidence</div>
-              <div className="card-value"><span className="hl">97.4</span>%</div>
-              <div className="card-bar-row">
-                {[1, 1, 1, 1, 1, 1, 0].map((a, i) => <div key={i} className={`card-bar ${a ? 'on' : ''}`} />)}
-              </div>
-            </div>
-          </div>
-
         </div>
-      </div>
 
-      {/* ── HOW IT WORKS SECTION ── */}
-      <section className={`hiw-section${howInView ? ' in-view' : ''}`}>
-        <div className="hiw-inner" ref={howRef}>
-          <div className={`hiw-header${howInView ? ' in-view' : ''}`}>
-            <div className="section-eyebrow">How it works</div>
-            <h2 className="section-heading">Three steps to AI diagnosis</h2>
-            <p className="section-sub" style={{ margin: '0 auto' }}>
-              From upload to report in seconds — our streamlined workflow puts the power of AI in every dental appointment.
-            </p>
-          </div>
+        <p className="hero-signature">
+          <span>DentSAM v2.1</span>
+          <span>6 Dental Conditions · Patient Charts · PDF Reports</span>
+        </p>
+      </section>
 
-          <div className="hiw-grid" style={{ position: 'relative' }}>
-            {/* Connector lines */}
-            <div className="hiw-connector">
-              <div className="hiw-connector-dot" />
-            </div>
-            <div className="hiw-connector hiw-connector-2">
-              <div className="hiw-connector-dot" />
-            </div>
+      {/* ── 01 / FOUR CLINICAL MODULES (GEOMETRIC TEMPLATE STYLE) ── */}
+      <section className="section" id="modules" aria-labelledby="modules-title">
+        <header className="section-heading">
+          <p className="section-number">01 / What’s inside</p>
+          <h2 id="modules-title">
+            Four core
+            <br />
+            clinic workflows.
+          </h2>
+          <p>
+            Built around what happens during a dental visit: scanning the OPG, pricing treatment,
+            checking follow-up radiographs, and keeping patient files together.
+          </p>
+        </header>
 
-            {howSteps.map((step, i) => (
-              <div
-                key={step.num}
-                className={`hiw-step${howInView ? ' in-view' : ''}`}
-                style={{
-                  '--step-color': step.color,
-                  transitionDelay: howInView ? `${i * 0.12}s` : '0s',
-                } as React.CSSProperties}
+        <div className="project-grid">
+          {CAPABILITIES.map((item) => (
+            <article key={item.index} className={`project-card project-card--${item.palette} ed-reveal`}>
+              <button
+                type="button"
+                onClick={() => (isLoggedIn ? navigate(item.to) : setActivePreview(item))}
+                aria-label={`${item.title} — ${item.cta}`}
               >
-                <div className="hiw-step-num">STEP {step.num}</div>
-                <div className="hiw-icon-wrap">{step.icon}</div>
-                <div className="hiw-title">{step.title}</div>
-                <p className="hiw-desc">{step.desc}</p>
-              </div>
-            ))}
-          </div>
+                <div className="project-card__meta">
+                  <span>{item.index}</span>
+                  <span>{item.status}</span>
+                </div>
+                <div className="project-card__field" aria-hidden="true">
+                  <CardArt palette={item.palette} />
+                </div>
+                <div className="project-card__copy">
+                  <p>{item.eyebrow}</p>
+                  <h3>{item.title}</h3>
+                  <p>{item.summary}</p>
+                  <span className="text-link">
+                    {isLoggedIn ? item.cta : 'Preview workflow'}{' '}
+                    <span aria-hidden="true">↗</span>
+                  </span>
+                </div>
+              </button>
+            </article>
+          ))}
         </div>
       </section>
 
-      {/* ── TRUST STRIP ── */}
-      <section className="trust-section" ref={trustRef}>
-        <div className="trust-inner">
-          <div className={`trust-label${trustInView ? ' in-view' : ''}`}>
-            Trusted by clinics · Powered by world-class AI
+      {/* ── 02 / INTERACTIVE SAMPLE OPG SANDBOX ── */}
+      <section className="section" aria-labelledby="demo-title">
+        <header className="section-heading">
+          <p className="section-number">02 / Try the radiograph viewer</p>
+          <h2 id="demo-title">Test the detection canvas.</h2>
+          <p>
+            No login needed to preview how DentSAM inspects a panoramic scan. Switch between boxes
+            and masks, adjust the confidence threshold, or click a flagged tooth.
+          </p>
+        </header>
+
+        <SampleOpgDemo />
+      </section>
+
+      {/* ── 03 / MONOGRAM & CHAIRSIDE REVIEW ── */}
+      <section className="section founder-thesis" aria-labelledby="thesis-title">
+        <div className="portrait-frame ed-reveal">
+          <div className="portrait-monogram" aria-hidden="true">
+            <span>D</span>
+            <span>S</span>
           </div>
-          <div className={`trust-marquee-wrapper${trustInView ? ' in-view' : ''}`}>
-            <div className="trust-marquee-track">
-              {/* Render twice for seamless loop */}
-              {[...trustBadges, ...trustBadges].map((b, idx) => (
-                <span key={idx} className="trust-chip">
-                  <span className="chip-icon">{b.icon}</span>
-                  {b.label}
-                </span>
+          <p>DentSAM · YOLO11 + MobileSAM · Panoramic OPG</p>
+        </div>
+
+        <div className="thesis-copy ed-reveal">
+          <p className="section-number">03 / Chairside review</p>
+          <h2 id="thesis-title">Built for quick second opinions.</h2>
+          <blockquote>
+            “Reviewing a panoramic film shouldn’t require switching between three separate apps.”
+          </blockquote>
+          <p>
+            DentSAM keeps detection overlays, brightness/contrast tools, doctor notes, and patient
+            history in one place. Click any highlighted tooth to view its confidence score and
+            recommended clinical action, or hide overlays to inspect the raw film.
+          </p>
+          <Link className="text-link" to="/AboutUs">
+            See how the system is structured <span aria-hidden="true">↗</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* ── 03 / WORKFLOW STEPS ── */}
+      <section className="section" aria-labelledby="pipeline-title">
+        <header className="section-heading section-heading--row">
+          <div>
+            <p className="section-number">04 / Workflow</p>
+            <h2 id="pipeline-title">From upload to saved chart.</h2>
+          </div>
+          <p>
+            No complicated setup between appointments. Upload an OPG, verify what the detector
+            flagged, and attach the report to the patient’s Clinic ID.
+          </p>
+        </header>
+
+        <ol className="mini-timeline">
+          {PIPELINE_STEPS.map((s) => (
+            <li key={s.step} className="ed-reveal">
+              <time>{s.step}</time>
+              <span className="timeline-dot" aria-hidden="true" />
+              <div>
+                <h3>{s.title}</h3>
+                <p>{s.desc}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <Link className="wide-link" to="/AboutUs">
+          <span>Read technical overview and team</span>
+          <span aria-hidden="true">→</span>
+        </Link>
+      </section>
+
+      {/* ── 04 / STACK DIAGRAM ── */}
+      <section className="section build-teaser" aria-labelledby="stack-title">
+        <div className="build-diagram ed-reveal" aria-hidden="true">
+          <span>OPG Radiograph Upload</span>
+          <i />
+          <span>React + HTML5 Canvas Viewer</span>
+          <i />
+          <span>FastAPI · YOLO11 + MobileSAM</span>
+          <i />
+          <span>Express API + MongoDB Atlas</span>
+          <i />
+          <span>Cloudinary Storage + jsPDF</span>
+        </div>
+
+        <div className="ed-reveal">
+          <p className="section-number">05 / Architecture</p>
+          <h2 id="stack-title">Three services working together.</h2>
+          <p>
+            The React frontend draws bounding boxes and segmentation masks directly on an HTML5
+            Canvas. Node.js handles clinic login, OTP verification, and patient records, while a
+            Python FastAPI service runs the YOLO11 and MobileSAM models.
+          </p>
+          <Link className="text-link" to={isLoggedIn ? '/MainFunctions' : '/Register'}>
+            {isLoggedIn ? 'Go to workspace' : 'Create clinic account'}{' '}
+            <span aria-hidden="true">↗</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* ── 05 / CONDITIONS COVERED ── */}
+      <section className="section" aria-labelledby="conditions-title">
+        <header className="section-heading section-heading--row">
+          <div>
+            <p className="section-number">06 / Conditions covered</p>
+            <h2 id="conditions-title">Six dental findings.</h2>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'flex-start' }}>
+            <span style={{ fontFamily: 'var(--mono)', fontSize: '10px', textTransform: 'uppercase', color: 'var(--muted)' }}>
+              Confidence threshold view
+            </span>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {([
+                ['high', '≥ 75% High'],
+                ['medium', '50–74% Medium'],
+                ['low', '< 50% Low'],
+              ] as const).map(([tier, label]) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => setSelectedTier(tier)}
+                  style={{
+                    padding: '8px 12px',
+                    border: '1px solid ' + (selectedTier === tier ? 'var(--ink)' : 'var(--line)'),
+                    background: selectedTier === tier ? 'var(--ink)' : 'transparent',
+                    color: selectedTier === tier ? 'var(--bone)' : 'var(--ink)',
+                    fontFamily: 'var(--mono)',
+                    fontSize: '10px',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {label}
+                </button>
               ))}
             </div>
           </div>
+        </header>
+
+        <div className="guestbook-strip">
+          {conditions.map(([name, info]) => (
+            <article key={name} className="guestbook-note ed-reveal">
+              <div>
+                <h4>{name}</h4>
+                <p>{info.rec[selectedTier]}</p>
+              </div>
+              <div className="guestbook-note__meta">
+                <span>Severity: {info.sev}</span>
+                <span
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: '50%',
+                    background: info.color,
+                    display: 'inline-block',
+                  }}
+                />
+              </div>
+            </article>
+          ))}
         </div>
       </section>
 
+      {/* ── 06 / CLINIC ACCESS & DENTAL Q&A ── */}
+      <section className="contact-section" aria-labelledby="access-title">
+        <div className="contact-intro">
+          <p className="section-number">07 / Clinic desk</p>
+          <h2 id="access-title">Get started or ask a question.</h2>
+          <p>
+            Try a quick dental question using the clinic assistant on the right, or sign in to
+            manage patient charts and analyze OPGs.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: '28px' }}>
+            {isLoggedIn ? (
+              <>
+                <Link to="/MainFunctions" className="ed-btn">
+                  <span>Open Workspace</span>
+                  <span aria-hidden="true">↗</span>
+                </Link>
+                <Link to="/ImageUpload" className="ed-btn ed-btn--ghost">
+                  <span>Upload X-Ray</span>
+                  <span aria-hidden="true">→</span>
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link to="/Login" className="ed-btn">
+                  <span>Doctor Sign In</span>
+                  <span aria-hidden="true">↗</span>
+                </Link>
+                <Link to="/Register" className="ed-btn ed-btn--ghost">
+                  <span>Register Clinic</span>
+                  <span aria-hidden="true">→</span>
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+
+        <form
+          onSubmit={handleQuickAiSubmit}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '24px',
+            border: '1px solid var(--line)',
+            padding: 'clamp(24px, 4vw, 44px)',
+            background: 'var(--paper)',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              paddingBottom: '16px',
+              borderBottom: '1px solid var(--ink)',
+              fontFamily: 'var(--mono)',
+              fontSize: '10px',
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+            }}
+          >
+            <span>Dental Q&amp;A</span>
+            <span>Clinic Assistant</span>
+          </div>
+
+          <div>
+            <label className="ed-label" htmlFor="home-ai-query">
+              <span>Ask about an OPG finding or dental condition</span>
+            </label>
+            <textarea
+              id="home-ai-query"
+              className="ed-textarea"
+              rows={3}
+              placeholder="e.g. How do periapical radiolucencies appear on a panoramic OPG?"
+              value={aiQuestion}
+              onChange={(e) => setAiQuestion(e.target.value)}
+              maxLength={350}
+              required
+            />
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+            <button type="submit" className="ed-btn" disabled={aiLoading || !aiQuestion.trim()}>
+              <span>{aiLoading ? 'Checking…' : 'Send Question'}</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+            <span style={{ fontFamily: 'var(--mono)', fontSize: '10px', color: 'var(--muted)' }}>
+              {aiQuestion.length} / 350
+            </span>
+          </div>
+
+          {aiError && <div className="ed-alert ed-alert--error">{aiError}</div>}
+          {aiReply && (
+            <div style={{ borderTop: '1px solid var(--line)', paddingTop: '18px' }}>
+              <p className="section-number" style={{ marginBottom: '8px' }}>Reply</p>
+              <p style={{ margin: 0, fontSize: '15px', lineHeight: 1.6, color: 'var(--ink)' }}>
+                {aiReply}
+              </p>
+            </div>
+          )}
+        </form>
+      </section>
+
+      {/* Module Preview Modal */}
+      {activePreview && (
+        <div className="ed-modal-overlay" onClick={() => setActivePreview(null)}>
+          <div className="ed-modal" style={{ maxWidth: '580px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <span className="section-number" style={{ margin: 0 }}>
+                Module {activePreview.index} · {activePreview.status}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActivePreview(null)}
+                style={{ background: 'none', border: 0, fontSize: '24px', cursor: 'pointer', lineHeight: 1 }}
+                aria-label="Close module preview"
+              >
+                ×
+              </button>
+            </div>
+
+            <h3 style={{ margin: '0 0 10px', fontSize: '34px', fontWeight: 560, letterSpacing: '-0.05em', lineHeight: 0.95 }}>
+              {activePreview.title}
+            </h3>
+            <p style={{ margin: '0 0 18px', fontSize: '15px', color: 'var(--ink-soft)', lineHeight: 1.55 }}>
+              {activePreview.summary}
+            </p>
+
+            <ul className="technical-list" style={{ margin: '0 0 24px' }}>
+              {activePreview.specs.map((spec) => (
+                <li key={spec} style={{ padding: '10px 0' }}>
+                  {spec}
+                </li>
+              ))}
+            </ul>
+
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="ed-btn"
+                onClick={() => {
+                  setActivePreview(null);
+                  navigate('/Login');
+                }}
+              >
+                <span>Sign In to Open</span>
+                <span aria-hidden="true">↗</span>
+              </button>
+              <button
+                type="button"
+                className="ed-btn ed-btn--ghost"
+                onClick={() => {
+                  setActivePreview(null);
+                  navigate('/Register');
+                }}
+              >
+                <span>Register Clinic</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
