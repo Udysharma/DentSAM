@@ -1,7 +1,21 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useTheme } from '../context/ThemeContext';
+import { invalidateClinicCache } from '../lib/clinicCache';
 
 export default function SiteFooter() {
+  useLocation();
+  const navigate = useNavigate();
+  const { theme, toggleTheme } = useTheme();
+  const isDark = theme === 'dark';
   const isLoggedIn = !!(localStorage.getItem('token') || sessionStorage.getItem('token'));
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('dentsam_pending_email');
+    invalidateClinicCache(undefined, { all: true });
+    navigate('/');
+  };
 
   return (
     <footer className="site-footer">
@@ -19,6 +33,12 @@ export default function SiteFooter() {
           <>
             <Link to="/MainFunctions">Workspace</Link>
             <Link to="/ImageUpload">Upload X-Ray</Link>
+            <button type="button" onClick={toggleTheme}>
+              {isDark ? 'Light' : 'Dark'}
+            </button>
+            <button type="button" className="footer-logout-btn" onClick={handleLogout}>
+              Logout ↗
+            </button>
           </>
         ) : (
           <>

@@ -206,6 +206,10 @@ export default function NavBar() {
       : routeEntry.public
     : WORKSPACE_LINKS[location.pathname] || DEFAULT_WORKSPACE_LINKS;
 
+  if (isLoggedIn && location.pathname === '/MainFunctions') {
+    return null;
+  }
+
   return (
     <header className={`site-header${hiddenOnScroll ? ' is-hidden' : ''}`}>
       <button

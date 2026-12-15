@@ -1311,6 +1311,24 @@ body .footer-links button:hover {
   background: rgba(127, 184, 234, 0.14);
   transform: translateY(-2px);
 }
+body .footer-links button.footer-logout-btn {
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fca5a5;
+}
+body .footer-links button.footer-logout-btn:hover {
+  border-color: rgba(248, 113, 113, 0.85);
+  background: rgba(248, 113, 113, 0.14);
+  color: #fecaca;
+}
+:root:not([data-theme='dark']) body .footer-links button.footer-logout-btn {
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #dc2626;
+}
+:root:not([data-theme='dark']) body .footer-links button.footer-logout-btn:hover {
+  border-color: rgba(220, 38, 38, 0.7);
+  background: rgba(220, 38, 38, 0.1);
+  color: #b91c1c;
+}
 body .footer-fine {
   border-top: 1px solid var(--line-soft);
   padding-top: 18px;

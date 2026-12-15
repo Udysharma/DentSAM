@@ -5,6 +5,7 @@ import api from '../lib/axiosInstance';
 import {
   getCachedPatients,
   getCachedProfile,
+  invalidateClinicCache,
   setCachedPatients,
   setCachedProfile,
 } from '../lib/clinicCache';
@@ -333,20 +334,32 @@ export default function MainFunctionalities() {
 
   const recentPatients = patients.slice(-4).reverse();
 
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('dentsam_pending_email');
+    invalidateClinicCache(undefined, { all: true });
+    navigate('/');
+  };
+
   return (
     <div className="ed-page ws-page">
       <style>{`
         .ws-page {
-          padding-top: calc(var(--header-height) + clamp(44px, 6vw, 76px));
+          padding-top: clamp(22px, 3vw, 36px);
         }
         .ws-topbar {
           width: var(--page);
           margin: 0 auto 28px;
+          display: flex;
+          align-items: stretch;
+          gap: 14px;
         }
         .ws-doctor-bar {
           position: relative;
           overflow: hidden;
-          width: 100%;
+          flex: 1;
+          min-width: 0;
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -559,6 +572,73 @@ export default function MainFunctionalities() {
             display: none;
           }
         }
+        .ws-logout-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          padding: 0 clamp(22px, 2.4vw, 32px);
+          min-height: 54px;
+          border: 1px solid rgba(248, 113, 113, 0.45);
+          border-radius: var(--glass-radius, 22px);
+          background:
+            linear-gradient(135deg, rgba(248, 113, 113, 0.14), rgba(255, 255, 255, 0.04)),
+            var(--glass-bg, var(--paper));
+          box-shadow: var(--glass-shadow);
+          backdrop-filter: blur(var(--glass-blur, 24px));
+          -webkit-backdrop-filter: blur(var(--glass-blur, 24px));
+          color: #fecaca;
+          font-family: var(--mono);
+          font-size: 12.5px;
+          font-weight: 700;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          white-space: nowrap;
+          cursor: pointer;
+          flex-shrink: 0;
+          transition: transform 240ms var(--ease), border-color 240ms ease, background 240ms ease, box-shadow 240ms ease, color 240ms ease;
+        }
+        .ws-logout-btn:hover,
+        .ws-logout-btn:focus-visible {
+          transform: translateY(-2px);
+          border-color: rgba(248, 113, 113, 0.9);
+          background:
+            linear-gradient(135deg, rgba(248, 113, 113, 0.26), rgba(248, 113, 113, 0.08)),
+            var(--glass-bg, var(--paper));
+          box-shadow: 0 14px 36px rgba(248, 113, 113, 0.18), 0 0 0 1px rgba(248, 113, 113, 0.3);
+          color: #ffffff;
+          outline: none;
+        }
+        .ws-logout-btn:active {
+          transform: scale(0.985);
+        }
+        .ws-logout-btn--compact {
+          min-height: 44px;
+          padding: 0 22px;
+          border-radius: 999px;
+          font-size: 11.5px;
+        }
+        :root:not([data-theme='dark']) .ws-logout-btn {
+          border-color: rgba(220, 38, 38, 0.38);
+          background: linear-gradient(135deg, rgba(254, 226, 226, 0.72), rgba(255, 255, 255, 0.55));
+          color: #b91c1c;
+        }
+        :root:not([data-theme='dark']) .ws-logout-btn:hover,
+        :root:not([data-theme='dark']) .ws-logout-btn:focus-visible {
+          border-color: rgba(220, 38, 38, 0.85);
+          background: linear-gradient(135deg, rgba(254, 202, 202, 0.9), rgba(255, 255, 255, 0.75));
+          color: #991b1b;
+        }
+        @media (max-width: 720px) {
+          .ws-topbar {
+            flex-direction: column;
+          }
+          .ws-logout-btn {
+            width: 100%;
+            min-height: 52px;
+            border-radius: 18px;
+          }
+        }
         .ws-shell {
           width: var(--page);
           margin-inline: auto;
@@ -572,7 +652,7 @@ export default function MainFunctionalities() {
         }
         .ws-sidebar {
           position: sticky;
-          top: calc(var(--header-height) + 24px);
+          top: clamp(22px, 3vw, 36px);
           border: 1px solid var(--line);
           background: var(--paper);
           padding: clamp(24px, 3vw, 36px);
@@ -889,6 +969,19 @@ export default function MainFunctionalities() {
               </span>
             </span>
           </button>
+          <button
+            type="button"
+            className="ws-logout-btn"
+            onClick={handleLogout}
+            aria-label="Log out of DentSAM"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>Logout</span>
+          </button>
         </div>
       )}
 
@@ -1037,9 +1130,26 @@ export default function MainFunctionalities() {
                 </p>
                 <h2 id="ws-services-title">Select a service</h2>
               </div>
-              <Link to="/MyPatients" className="text-link">
-                Patient directory ({patients.length}) <span aria-hidden="true">→</span>
-              </Link>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                <Link to="/MyPatients" className="text-link">
+                  Patient directory ({patients.length}) <span aria-hidden="true">→</span>
+                </Link>
+                {sidebarOpen && (
+                  <button
+                    type="button"
+                    className="ws-logout-btn ws-logout-btn--compact"
+                    onClick={handleLogout}
+                    aria-label="Log out of DentSAM"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <polyline points="16 17 21 12 16 7" />
+                      <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                    <span>Logout</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="ws-grid">
