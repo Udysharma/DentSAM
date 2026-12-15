@@ -3,17 +3,19 @@ import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-/** Lenis inertia scrolling wired into GSAP's ticker so ScrollTrigger stays in sync. */
+/** Lenis inertia scrolling wired into GSAP's ticker, excluding interactive canvas/modal regions. */
 export default function SmoothScroll() {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     gsap.registerPlugin(ScrollTrigger);
 
     const lenis = new Lenis({
-      duration: 1.3,
+      duration: 1.05,
       easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      touchMultiplier: 1.4,
+      touchMultiplier: 1.35,
+      prevent: (node: HTMLElement) =>
+        Boolean(node.closest('[data-lenis-prevent], .studio-viewport, .ed-modal')),
     });
     lenis.on('scroll', ScrollTrigger.update);
     const tick = (time: number) => lenis.raf(time * 1000);

@@ -27,8 +27,9 @@ export default function MyPatients() {
   const [search, setSearch] = useState('');
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Patient | null>(null);
-  const [sortKey, setSortKey] = useState<'name' | 'age' | 'id'>('name');
+  const [sortKey, setSortKey] = useState<'name' | 'age' | 'id' | 'xrays'>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [filterMode, setFilterMode] = useState<'all' | 'withXray' | 'noXray' | 'male' | 'female'>('all');
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -63,13 +64,20 @@ export default function MyPatients() {
 
   useEffect(() => {
     const q = search.toLowerCase().trim();
-    let result = patients.filter(
-      (p) =>
+    let result = patients.filter((p) => {
+      const matchesQuery =
         !q ||
         `${p.firstName} ${p.middleName || ''} ${p.lastName}`.toLowerCase().includes(q) ||
         String(p.clinicId).includes(q) ||
-        p.email?.toLowerCase().includes(q)
-    );
+        p.email?.toLowerCase().includes(q);
+      if (!matchesQuery) return false;
+      const count = p.xrayCount ?? 0;
+      if (filterMode === 'withXray') return count > 0;
+      if (filterMode === 'noXray') return count === 0;
+      if (filterMode === 'male') return (p.gender || '').toUpperCase() === 'MALE';
+      if (filterMode === 'female') return (p.gender || '').toUpperCase() === 'FEMALE';
+      return true;
+    });
     result = [...result].sort((a, b) => {
       let cmp = 0;
       if (sortKey === 'name') {
@@ -78,13 +86,15 @@ export default function MyPatients() {
         const ageA = a.birthDate ? calcAge(a.birthDate) : a.age;
         const ageB = b.birthDate ? calcAge(b.birthDate) : b.age;
         cmp = ageA - ageB;
+      } else if (sortKey === 'xrays') {
+        cmp = (a.xrayCount ?? 0) - (b.xrayCount ?? 0);
       } else {
         cmp = a.clinicId - b.clinicId;
       }
       return sortDir === 'asc' ? cmp : -cmp;
     });
     setFiltered(result);
-  }, [search, patients, sortKey, sortDir]);
+  }, [search, patients, sortKey, sortDir, filterMode]);
 
   async function fetchPatients() {
     setLoading(true);
@@ -140,10 +150,14 @@ export default function MyPatients() {
           </button>
         </div>
 
-        <div className="history-stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+        <div className="history-stats" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
           <span>
             <strong>{patients.length}</strong>
             Total records
+          </span>
+          <span>
+            <strong>{patients.reduce((acc, p) => acc + (p.xrayCount ?? 0), 0)}</strong>
+            Saved OPG scans
           </span>
           <span>
             <strong>{filtered.length}</strong>
@@ -151,7 +165,7 @@ export default function MyPatients() {
           </span>
           <span>
             <strong>{sortKey.toUpperCase()}</strong>
-            Sort order ({sortDir.toUpperCase()})
+            Sort ({sortDir.toUpperCase()})
           </span>
         </div>
       </section>
@@ -171,10 +185,43 @@ export default function MyPatients() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '10px' }}>
+              {(
+                [
+                  ['all', 'All'],
+                  ['withXray', 'Has OPGs'],
+                  ['noXray', 'Needs OPG'],
+                  ['male', 'Male'],
+                  ['female', 'Female'],
+                ] as const
+              ).map(([fm, label]) => {
+                const active = filterMode === fm;
+                return (
+                  <button
+                    key={fm}
+                    type="button"
+                    onClick={() => setFilterMode(fm)}
+                    style={{
+                      padding: '5px 10px',
+                      border: '1px solid ' + (active ? 'var(--ink)' : 'var(--line)'),
+                      background: active ? 'var(--ink)' : 'transparent',
+                      color: active ? 'var(--bone)' : 'var(--muted)',
+                      fontFamily: 'var(--mono)',
+                      fontSize: '9.5px',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-            {(['name', 'age', 'id'] as const).map((key) => {
+            {(['name', 'age', 'id', 'xrays'] as const).map((key) => {
               const active = sortKey === key;
               return (
                 <button

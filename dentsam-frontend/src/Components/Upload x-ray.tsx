@@ -62,6 +62,16 @@ function ImageUpload() {
   const [invert, setInvert] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [zoomPct, setZoomPct] = useState(100);
+  const [toolMode, setToolMode] = useState<'pan' | 'roi' | 'ruler'>('pan');
+  const [manualLabel, setManualLabel] = useState<string>('Caries');
+  const [rulers, setRulers] = useState<Array<{ x1: number; y1: number; x2: number; y2: number }>>([]);
+  const drawOp = useRef<{ active: boolean; x1: number; y1: number; x2: number; y2: number }>({
+    active: false,
+    x1: 0,
+    y1: 0,
+    x2: 0,
+    y2: 0,
+  });
 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -251,7 +261,64 @@ function ImageUpload() {
         ctx.restore();
       });
     }
-  }, [boxes, activeFilters, minConf, viewMode, showAnnotations, contrast, brightness, invert]);
+
+    // Draw saved linear measurements (rulers)
+    for (const r of rulers) {
+      const distPx = Math.hypot(r.x2 - r.x1, r.y2 - r.y1);
+      const estMm = (distPx * 0.12).toFixed(1);
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(r.x1, r.y1);
+      ctx.lineTo(r.x2, r.y2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(r.x1, r.y1, 3.5, 0, Math.PI * 2);
+      ctx.arc(r.x2, r.y2, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      const mx = (r.x1 + r.x2) / 2;
+      const my = (r.y1 + r.y2) / 2 - 10;
+      const label = `${Math.round(distPx)}px (~${estMm}mm)`;
+      ctx.font = "600 11px 'JetBrains Mono', monospace";
+      const tw = ctx.measureText(label).width + 10;
+      ctx.fillStyle = '#090908';
+      ctx.fillRect(mx - tw / 2, my - 9, tw, 18);
+      ctx.fillStyle = '#38bdf8';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, mx - tw / 2 + 5, my);
+      ctx.restore();
+    }
+
+    // Live drag preview for ROI / Ruler
+    if (drawOp.current.active) {
+      const { x1, y1, x2, y2 } = drawOp.current;
+      ctx.save();
+      if (toolMode === 'roi') {
+        ctx.strokeStyle = CLASS_DATA[manualLabel]?.color || '#ff3126';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+      } else if (toolMode === 'ruler') {
+        const distPx = Math.hypot(x2 - x1, y2 - y1);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = "600 11px 'JetBrains Mono', monospace";
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(`${Math.round(distPx)}px (~${(distPx * 0.12).toFixed(1)}mm)`, x2 + 8, y2 - 6);
+      }
+      ctx.restore();
+    }
+  }, [boxes, activeFilters, minConf, viewMode, showAnnotations, contrast, brightness, invert, rulers, toolMode, manualLabel]);
 
   useEffect(() => {
     draw();
@@ -320,9 +387,47 @@ function ImageUpload() {
     };
   };
 
+  const onViewportMouseDown = (e: React.MouseEvent) => {
+    if (!imageRef.current || toolMode === 'pan' || e.button !== 0) return;
+    const { x, y } = getImgPos(e);
+    drawOp.current = { active: true, x1: x, y1: y, x2: x, y2: y };
+    draw();
+  };
+
+  const onViewportMouseUp = () => {
+    if (!drawOp.current.active) return;
+    const { x1, y1, x2, y2 } = drawOp.current;
+    drawOp.current.active = false;
+    if (toolMode === 'roi') {
+      const bx1 = Math.min(x1, x2);
+      const by1 = Math.min(y1, y2);
+      const bx2 = Math.max(x1, x2);
+      const by2 = Math.max(y1, y2);
+      if (bx2 - bx1 > 8 && by2 - by1 > 8) {
+        setBoxes((prev) => [...prev, { box: [bx1, by1, bx2, by2], label: manualLabel, conf: 1.0 }]);
+        setActiveFilters((prev) => ({ ...prev, [manualLabel]: true }));
+        setSaved(false);
+        toast.success(`Added manual ${manualLabel} region.`);
+      }
+      setToolMode('pan');
+    } else if (toolMode === 'ruler') {
+      if (Math.hypot(x2 - x1, y2 - y1) > 6) {
+        setRulers((prev) => [...prev, { x1, y1, x2, y2 }]);
+      }
+    }
+    draw();
+  };
+
   const onViewportMouseMove = (e: React.MouseEvent) => {
     if (!imageRef.current) return;
-    if (e.buttons === 1) {
+    if (drawOp.current.active && toolMode !== 'pan') {
+      const { x, y } = getImgPos(e);
+      drawOp.current.x2 = x;
+      drawOp.current.y2 = y;
+      draw();
+      return;
+    }
+    if (e.buttons === 1 && toolMode === 'pan') {
       view.current.pX += e.movementX;
       view.current.pY += e.movementY;
       updateTransform();
@@ -405,6 +510,8 @@ function ImageUpload() {
       return;
     }
     setBoxes([]);
+    setRulers([]);
+    setToolMode('pan');
     setSelectedIndex(null);
     setHasImage(true);
     setAnalyzing(true);
@@ -693,7 +800,7 @@ function ImageUpload() {
           {/* LEFT: RADIOGRAPH CANVAS */}
           <div className="studio-viewport-wrap">
             <div className="studio-toolbar">
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
                 {(['box', 'mask', 'combined'] as const).map((m) => (
                   <button
                     key={m}
@@ -704,6 +811,52 @@ function ImageUpload() {
                     {m}
                   </button>
                 ))}
+                {hasImage && (
+                  <>
+                    <span style={{ opacity: 0.35, margin: '0 2px' }}>|</span>
+                    {(
+                      [
+                        ['pan', 'Pan'],
+                        ['roi', '+ Box'],
+                        ['ruler', 'Ruler'],
+                      ] as const
+                    ).map(([tm, label]) => (
+                      <button
+                        key={tm}
+                        type="button"
+                        className={`studio-tool-btn${toolMode === tm ? ' active' : ''}`}
+                        onClick={() => setToolMode(tm)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    {toolMode === 'roi' && (
+                      <select
+                        value={manualLabel}
+                        onChange={(e) => setManualLabel(e.target.value)}
+                        style={{
+                          padding: '4px 6px',
+                          background: '#11110f',
+                          color: '#f1eee6',
+                          border: '1px solid rgba(241,238,230,0.3)',
+                          fontFamily: 'var(--mono)',
+                          fontSize: '10px',
+                        }}
+                      >
+                        {Object.keys(CLASS_DATA).map((cls) => (
+                          <option key={cls} value={cls}>
+                            {cls}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {rulers.length > 0 && (
+                      <button type="button" className="studio-tool-btn" onClick={() => setRulers([])}>
+                        Clear Rulers ({rulers.length})
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
 
               <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -719,14 +872,17 @@ function ImageUpload() {
             <div
               ref={viewportRef}
               className="studio-viewport"
+              data-lenis-prevent
               onDragOver={onDragOver}
               onDragLeave={onDragLeave}
               onDrop={onDrop}
+              onMouseDown={onViewportMouseDown}
+              onMouseUp={onViewportMouseUp}
               onMouseMove={onViewportMouseMove}
               onTouchStart={onViewportTouchStart}
               onTouchMove={onViewportTouchMove}
               onWheel={onViewportWheel}
-              onClick={hasImage ? onViewportClick : undefined}
+              onClick={hasImage && toolMode === 'pan' ? onViewportClick : undefined}
             >
               <input
                 ref={fileInputRef}
@@ -1103,15 +1259,29 @@ function ImageUpload() {
                       })}
                     </div>
 
-                    {selectedDetail && selectedData && (
+                    {selectedDetail && selectedData && selectedIndex !== null && (
                       <div style={{ marginTop: '14px', padding: '12px', border: '1px solid var(--ink)', background: 'var(--bone)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--mono)', fontSize: '10px', marginBottom: '6px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontFamily: 'var(--mono)', fontSize: '10px', marginBottom: '6px' }}>
                           <strong>{selectedLabel}</strong>
                           <span>{(selectedDetail.conf * 100).toFixed(1)}% · {selectedData.sev}</span>
                         </div>
-                        <p style={{ margin: 0, fontSize: '12px', color: 'var(--ink-soft)', lineHeight: 1.45 }}>
+                        <p style={{ margin: '0 0 10px', fontSize: '12px', color: 'var(--ink-soft)', lineHeight: 1.45 }}>
                           {getRec(selectedData, selectedDetail.conf)}
                         </p>
+                        <button
+                          type="button"
+                          className="ed-btn ed-btn--danger ed-btn--sm"
+                          style={{ width: '100%' }}
+                          onClick={() => {
+                            const idxToRemove = selectedIndex;
+                            setBoxes((prev) => prev.filter((_, idx) => idx !== idxToRemove));
+                            setSelectedIndex(null);
+                            setSaved(false);
+                            toast.info(`Dismissed ${selectedLabel} finding.`);
+                          }}
+                        >
+                          Dismiss Finding (False Positive)
+                        </button>
                       </div>
                     )}
                   </div>

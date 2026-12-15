@@ -1,3 +1,5 @@
+import { CLASS_DATA } from './constants';
+
 export interface TreatmentProcedure {
   id: string;
   condition: string;
@@ -9,7 +11,10 @@ export interface TreatmentProcedure {
   notes?: string;
 }
 
-export const ANOMALY_PROCEDURES: Record<string, { procedureName: string; description: string; estCostMin: number; estCostMax: number }> = {
+export const ANOMALY_PROCEDURES: Record<
+  string,
+  { procedureName: string; description: string; estCostMin: number; estCostMax: number }
+> = {
   'Caries': {
     procedureName: 'Composite Restorative Filling',
     description: 'Minimal invasive tooth-colored resin restoration of dental cavity.',
@@ -34,7 +39,7 @@ export const ANOMALY_PROCEDURES: Record<string, { procedureName: string; descrip
     estCostMin: 6000,
     estCostMax: 14000,
   },
-  'Impacted Teeth': {
+  'Impacted teeth': {
     procedureName: 'Surgical Wisdom Tooth Extraction / Ortho Evaluation',
     description: 'Surgical exposure or extraction under local anesthesia.',
     estCostMin: 3000,
@@ -48,18 +53,27 @@ export const ANOMALY_PROCEDURES: Record<string, { procedureName: string; descrip
   },
 };
 
+function findProcedureConfig(label: string) {
+  if (ANOMALY_PROCEDURES[label]) return ANOMALY_PROCEDURES[label];
+  const lower = label.toLowerCase();
+  const matched = Object.entries(ANOMALY_PROCEDURES).find(([k]) => k.toLowerCase() === lower);
+  return matched?.[1] || ANOMALY_PROCEDURES['Caries'];
+}
+
 export function generateTreatmentPlanFromDetections(
   detections: Array<{ label: string | number; conf: number }>
 ): TreatmentProcedure[] {
   const plans: TreatmentProcedure[] = [];
   const countMap: Record<string, number> = {};
+  const classKeys = Object.keys(CLASS_DATA);
 
   detections.forEach((det, idx) => {
-    const labelStr = typeof det.label === 'number' ? Object.keys(ANOMALY_PROCEDURES)[det.label] || 'Caries' : det.label;
-    if (labelStr === 'Healthy Teeth') return; // Skip healthy teeth in treatment recommendations
+    const labelStr =
+      typeof det.label === 'number' ? classKeys[det.label] || 'Caries' : det.label;
+    if (labelStr.toLowerCase() === 'healthy teeth') return;
 
     countMap[labelStr] = (countMap[labelStr] || 0) + 1;
-    const config = ANOMALY_PROCEDURES[labelStr] || ANOMALY_PROCEDURES['Caries'];
+    const config = findProcedureConfig(labelStr);
 
     plans.push({
       id: `proc_${idx}_${Date.now()}`,

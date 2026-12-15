@@ -10,6 +10,7 @@ interface PatientSummary {
   gender?: string;
   age?: number;
   birthDate?: string;
+  xrayCount?: number;
 }
 
 interface DoctorProfile {
@@ -502,16 +503,16 @@ export default function MainFunctionalities() {
               <span>Patients</span>
             </div>
             <div className="ws-mini-stat">
-              <strong>3 Active</strong>
-              <span>AI Engines</span>
+              <strong>{patientsLoading ? '—' : patients.reduce((acc, p) => acc + (p.xrayCount ?? 0), 0)}</strong>
+              <span>Saved OPGs</span>
             </div>
             <div className="ws-mini-stat">
               <strong>6 Classes</strong>
               <span>Pathologies</span>
             </div>
             <div className="ws-mini-stat">
-              <strong>FDI 32</strong>
-              <span>Tooth Chart</span>
+              <strong>3 Active</strong>
+              <span>AI Engines</span>
             </div>
           </div>
 

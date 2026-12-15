@@ -49,11 +49,11 @@ export default function PageMotion() {
         if (routeStage) {
           gsap.fromTo(
             routeStage,
-            { opacity: 0, y: 14 },
+            { opacity: 0, y: 8 },
             {
               opacity: 1,
               y: 0,
-              duration: 0.48,
+              duration: 0.24,
               ease: 'power2.out',
               clearProps: 'transform,opacity',
             }
@@ -337,20 +337,20 @@ export default function PageMotion() {
           const fresh = targets.filter((el) => !animatedNodes.has(el) && !el.closest('.hero'));
           if (!fresh.length) return;
           fresh.forEach((el) => animatedNodes.add(el));
-          gsap.set(fresh, { opacity: 0, y: 34, scale: 0.965 });
+          gsap.set(fresh, { opacity: 0, y: 18, scale: 0.985 });
           ScrollTrigger.batch(fresh, {
-            start: 'top 93%',
+            start: 'top 95%',
             once: true,
             onEnter: (batch) =>
               gsap.fromTo(
                 batch,
-                { opacity: 0, y: 34, scale: 0.965 },
+                { opacity: 0, y: 18, scale: 0.985 },
                 {
                   opacity: 1,
                   y: 0,
                   scale: 1,
-                  duration: 0.68,
-                  stagger: 0.075,
+                  duration: 0.36,
+                  stagger: 0.04,
                   ease: 'power3.out',
                   clearProps: 'transform,opacity',
                 }
