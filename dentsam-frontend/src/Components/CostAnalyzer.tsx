@@ -2,13 +2,18 @@ import { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
+import {
+  getCachedPatient,
+  getCachedPatients,
+  getCachedXrays,
+  invalidateClinicCache,
+  mapPatientRefs,
+  PatientRef,
+  setCachedPatient,
+  setCachedPatients,
+  setCachedXrays,
+} from '../lib/clinicCache';
 import { generateTreatmentPlanFromDetections, TreatmentProcedure } from '../config/treatmentPlanHelper';
-
-interface PatientRef {
-  patientId: string;
-  patientName: string;
-  patientClinicId: number;
-}
 
 export default function CostAnalyzer() {
   const navigate = useNavigate();
@@ -16,9 +21,15 @@ export default function CostAnalyzer() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const prefillClinicId = searchParams.get('clinicId') || (location.state as any)?.clinicId || '';
+  const initialRawPatients = getCachedPatients<any>();
+  const initialClinicId = String(
+    prefillClinicId || (initialRawPatients && initialRawPatients.length > 0 ? initialRawPatients[0].clinicId : '')
+  );
 
-  const [patients, setPatients] = useState<PatientRef[]>([]);
-  const [selectedClinicId, setSelectedClinicId] = useState<string>(String(prefillClinicId));
+  const [patients, setPatients] = useState<PatientRef[]>(() =>
+    initialRawPatients ? mapPatientRefs(initialRawPatients) : []
+  );
+  const [selectedClinicId, setSelectedClinicId] = useState<string>(initialClinicId);
   const [patientDetails, setPatientDetails] = useState<any>(null);
   const [latestXrayId, setLatestXrayId] = useState<string | null>(null);
   const [latestTaggedTeeth, setLatestTaggedTeeth] = useState<string[]>([]);
@@ -65,58 +76,90 @@ export default function CostAnalyzer() {
     },
   ];
 
+  const applyXraysToPlanner = (xData: any[]) => {
+    if (Array.isArray(xData) && xData.length > 0) {
+      const latestXray = xData[xData.length - 1];
+      setLatestXrayId(latestXray._id || null);
+      setLatestTaggedTeeth(Array.isArray(latestXray.taggedTeeth) ? latestXray.taggedTeeth : []);
+      if (Array.isArray(latestXray.treatmentPlan) && latestXray.treatmentPlan.length > 0) {
+        setProcedures(latestXray.treatmentPlan);
+      } else if (latestXray.detectionResult && latestXray.detectionResult.length > 0) {
+        setProcedures(generateTreatmentPlanFromDetections(latestXray.detectionResult));
+      } else {
+        setProcedures(generateDefaultProcedures());
+      }
+    } else {
+      setLatestXrayId(null);
+      setLatestTaggedTeeth([]);
+      setProcedures(generateDefaultProcedures());
+    }
+  };
+
   const fetchPatients = async () => {
-    setLoadingPatients(true);
+    const cached = getCachedPatients<any>();
+    if (cached && cached.length > 0) {
+      setPatients(mapPatientRefs(cached));
+      if (!selectedClinicId) {
+        setSelectedClinicId(String(cached[0].clinicId));
+      }
+    } else {
+      setLoadingPatients(true);
+    }
+
     try {
       const res = await api.get('/api/dentists/patients');
       if (Array.isArray(res.data)) {
-        setPatients(
-          res.data.map((p: any) => ({
-            patientId: p._id,
-            patientName:
-              [p.firstName, p.lastName].filter(Boolean).join(' ') ||
-              p.userName ||
-              `Patient #${p.clinicId}`,
-            patientClinicId: p.clinicId,
-          }))
-        );
+        setCachedPatients(res.data);
+        setPatients(mapPatientRefs(res.data));
         if (!selectedClinicId && res.data.length > 0) {
           setSelectedClinicId(String(res.data[0].clinicId));
         }
       }
     } catch {
-      toast.error('Failed to load patients list.');
+      if (!cached) {
+        toast.error('Failed to load patients list.');
+      }
     } finally {
       setLoadingPatients(false);
     }
   };
 
   const fetchPatientAndXrays = async (cid: string) => {
-    setLoadingPatientData(true);
-    setLatestXrayId(null);
-    setLatestTaggedTeeth([]);
+    const cachedPatient =
+      getCachedPatient<any>(cid) ||
+      getCachedPatients<any>()?.find((p) => String(p.clinicId) === String(cid).trim()) ||
+      null;
+    const cachedXrays = getCachedXrays<any>(cid);
+
+    if (cachedPatient) {
+      setPatientDetails(cachedPatient);
+    }
+    if (cachedXrays) {
+      applyXraysToPlanner(cachedXrays);
+    }
+    if (!cachedPatient || !cachedXrays) {
+      setLoadingPatientData(true);
+    }
+
     try {
-      const pRes = await api.get(`/api/dentists/patients/${cid}`);
+      const [pRes, xRes] = await Promise.all([
+        api.get(`/api/dentists/patients/${cid}`),
+        api.get(`/api/dentists/patients/${cid}/xrays`),
+      ]);
+      setCachedPatient(cid, pRes.data);
       setPatientDetails(pRes.data);
 
-      const xRes = await api.get(`/api/dentists/patients/${cid}/xrays`);
-      if (Array.isArray(xRes.data) && xRes.data.length > 0) {
-        const latestXray = xRes.data[xRes.data.length - 1];
-        setLatestXrayId(latestXray._id || null);
-        setLatestTaggedTeeth(Array.isArray(latestXray.taggedTeeth) ? latestXray.taggedTeeth : []);
-        if (Array.isArray(latestXray.treatmentPlan) && latestXray.treatmentPlan.length > 0) {
-          setProcedures(latestXray.treatmentPlan);
-        } else if (latestXray.detectionResult && latestXray.detectionResult.length > 0) {
-          setProcedures(generateTreatmentPlanFromDetections(latestXray.detectionResult));
-        } else {
-          setProcedures(generateDefaultProcedures());
-        }
+      if (Array.isArray(xRes.data)) {
+        setCachedXrays(cid, xRes.data);
+        applyXraysToPlanner(xRes.data);
       } else {
-        setProcedures(generateDefaultProcedures());
+        applyXraysToPlanner([]);
       }
     } catch {
-      toast.error('Failed to fetch patient records for cost analysis.');
-      setProcedures(generateDefaultProcedures());
+      if (!cachedPatient && !cachedXrays) {
+        toast.error('Failed to fetch patient records for cost analysis.');
+        setProcedures(generateDefaultProcedures());
+      }
     } finally {
       setLoadingPatientData(false);
     }
@@ -132,6 +175,7 @@ export default function CostAnalyzer() {
       await api.patch(`/api/dentists/xrays/${latestXrayId}`, {
         treatmentPlan: procedures,
       });
+      invalidateClinicCache(selectedClinicId);
       toast.success('Treatment plan synced to patient record.');
     } catch {
       toast.error('Failed to save treatment plan.');

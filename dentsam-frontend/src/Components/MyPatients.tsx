@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
+import { getCachedPatients, invalidateClinicCache, setCachedPatients } from '../lib/clinicCache';
 
 interface Patient {
   _id: string;
@@ -20,9 +21,10 @@ interface Patient {
 
 export default function MyPatients() {
   const navigate = useNavigate();
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [filtered, setFiltered] = useState<Patient[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialPatients = getCachedPatients<Patient>() ?? [];
+  const [patients, setPatients] = useState<Patient[]>(initialPatients);
+  const [filtered, setFiltered] = useState<Patient[]>(initialPatients);
+  const [loading, setLoading] = useState(initialPatients.length === 0);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -97,18 +99,24 @@ export default function MyPatients() {
   }, [search, patients, sortKey, sortDir, filterMode]);
 
   async function fetchPatients() {
-    setLoading(true);
+    const cached = getCachedPatients<Patient>();
+    if (!cached) {
+      setLoading(true);
+    }
     setError('');
     try {
       const res = await api.get('/api/dentists/patients');
       setPatients(res.data);
       setFiltered(res.data);
+      setCachedPatients(res.data);
     } catch (err: any) {
-      setError(
-        err.response?.data?.error ||
-          err.response?.data?.message ||
-          'Failed to load patients — backend may be waking up or blocked by CORS.'
-      );
+      if (!cached) {
+        setError(
+          err.response?.data?.error ||
+            err.response?.data?.message ||
+            'Failed to load patients — backend may be waking up or blocked by CORS.'
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -118,7 +126,12 @@ export default function MyPatients() {
     setDeletingId(patient.clinicId);
     try {
       await api.delete(`/api/dentists/patients/${patient.clinicId}`);
-      setPatients((prev) => prev.filter((p) => p.clinicId !== patient.clinicId));
+      invalidateClinicCache(patient.clinicId);
+      setPatients((prev) => {
+        const next = prev.filter((p) => p.clinicId !== patient.clinicId);
+        setCachedPatients(next);
+        return next;
+      });
       setConfirmDelete(null);
       toast.success('Patient deleted.');
     } catch (err: any) {

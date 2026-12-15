@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { useTheme } from '../context/ThemeContext';
+import { invalidateClinicCache } from '../lib/clinicCache';
 
 interface NavLinkItem {
   text: string;
@@ -190,6 +191,7 @@ export default function NavBar() {
       localStorage.removeItem('token');
       sessionStorage.removeItem('token');
       sessionStorage.removeItem('dentsam_pending_email');
+      invalidateClinicCache(undefined, { all: true });
       setIsLoggedIn(false);
     }
     setMobileOpen(false);

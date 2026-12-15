@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import api from '../lib/axiosInstance';
+import {
+  getCachedPatients,
+  getCachedProfile,
+  setCachedPatients,
+  setCachedProfile,
+} from '../lib/clinicCache';
 
 interface PatientSummary {
   _id: string;
@@ -135,11 +141,13 @@ export default function MainFunctionalities() {
   const navigate = useNavigate();
   const initialToken = localStorage.getItem('token') || sessionStorage.getItem('token');
   const initialCache = readWsCache(initialToken);
+  const initialPatients = initialCache?.patients ?? getCachedPatients<PatientSummary>() ?? [];
+  const initialProfile = initialCache?.profile ?? getCachedProfile<DoctorProfile>() ?? null;
 
   const [doctorName, setDoctorName] = useState('');
-  const [profile, setProfile] = useState<DoctorProfile | null>(initialCache?.profile ?? null);
-  const [patients, setPatients] = useState<PatientSummary[]>(initialCache?.patients ?? []);
-  const [patientsLoading, setPatientsLoading] = useState(!initialCache);
+  const [profile, setProfile] = useState<DoctorProfile | null>(initialProfile);
+  const [patients, setPatients] = useState<PatientSummary[]>(initialPatients);
+  const [patientsLoading, setPatientsLoading] = useState(!initialCache && initialPatients.length === 0 && !initialProfile);
   const [clock, setClock] = useState(() =>
     new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   );
@@ -161,9 +169,11 @@ export default function MainFunctionalities() {
     }
     const activeToken = paramToken || localStorage.getItem('token') || sessionStorage.getItem('token');
     const cached = readWsCache(activeToken);
-    if (cached) {
-      if (cached.patients) setPatients(cached.patients);
-      if (cached.profile) setProfile(cached.profile);
+    const sharedPatients = cached?.patients ?? getCachedPatients<PatientSummary>() ?? undefined;
+    const sharedProfile = cached?.profile ?? getCachedProfile<DoctorProfile>() ?? undefined;
+    if (sharedPatients || sharedProfile) {
+      if (sharedPatients) setPatients(sharedPatients);
+      if (sharedProfile) setProfile(sharedProfile);
       setPatientsLoading(false);
     } else {
       setPatientsLoading(true);
@@ -176,14 +186,20 @@ export default function MainFunctionalities() {
         const nextPatients =
           patientsRes.status === 'fulfilled' && Array.isArray(patientsRes.value.data)
             ? patientsRes.value.data
-            : cached?.patients ?? [];
+            : sharedPatients ?? [];
         const nextProfile =
           profileRes.status === 'fulfilled' && profileRes.value.data
             ? profileRes.value.data
-            : cached?.profile ?? null;
+            : sharedProfile ?? null;
 
         setPatients(nextPatients);
         setProfile(nextProfile);
+        if (patientsRes.status === 'fulfilled' && Array.isArray(patientsRes.value.data)) {
+          setCachedPatients(patientsRes.value.data);
+        }
+        if (profileRes.status === 'fulfilled' && profileRes.value.data) {
+          setCachedProfile(profileRes.value.data);
+        }
 
         if (activeToken) {
           try {

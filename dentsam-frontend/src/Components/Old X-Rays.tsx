@@ -2,6 +2,13 @@ import { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
+import {
+  getCachedPatient,
+  getCachedXrays,
+  invalidateClinicCache,
+  setCachedPatient,
+  setCachedXrays,
+} from '../lib/clinicCache';
 
 interface Detection {
   label: string;
@@ -27,10 +34,23 @@ export default function ViewXrays() {
 
   const routeState = (location.state as any) || {};
   const clinicId: string | number | undefined = searchParams.get('clinicId') || routeState.clinicId;
-  const [patientName, setPatientName] = useState<string | undefined>(routeState.patientName);
+  const cachedXrays = clinicId ? getCachedXrays<XRay>(clinicId) : null;
+  const initialXrays: XRay[] =
+    Array.isArray(routeState.xrays) && routeState.xrays.length > 0
+      ? routeState.xrays
+      : cachedXrays ?? [];
 
-  const [xrays, setXrays] = useState<XRay[]>(routeState.xrays || []);
-  const [loading, setLoading] = useState<boolean>(Boolean(!routeState.xrays && clinicId));
+  const cachedPatient = clinicId ? getCachedPatient<any>(clinicId) : null;
+  const cachedPatientName = cachedPatient
+    ? [cachedPatient.firstName, cachedPatient.middleName, cachedPatient.lastName].filter(Boolean).join(' ')
+    : undefined;
+
+  const [patientName, setPatientName] = useState<string | undefined>(
+    routeState.patientName || cachedPatientName
+  );
+
+  const [xrays, setXrays] = useState<XRay[]>(initialXrays);
+  const [loading, setLoading] = useState<boolean>(Boolean(clinicId && initialXrays.length === 0));
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<XRay | null>(null);
   const [lightbox, setLightbox] = useState<{ url: string; label: string } | null>(null);
@@ -48,8 +68,10 @@ export default function ViewXrays() {
   }, [handleKeyDown]);
 
   useEffect(() => {
-    if (clinicId && (!routeState.xrays || routeState.xrays.length === 0)) {
-      setLoading(true);
+    if (clinicId) {
+      if (initialXrays.length === 0) {
+        setLoading(true);
+      }
       Promise.allSettled([
         api.get(`/api/dentists/patients/${clinicId}/xrays`),
         api.get(`/api/dentists/patients/${clinicId}`),
@@ -57,9 +79,11 @@ export default function ViewXrays() {
         .then(([xRes, pRes]) => {
           if (xRes.status === 'fulfilled' && Array.isArray(xRes.value.data)) {
             setXrays(xRes.value.data);
+            setCachedXrays(clinicId, xRes.value.data);
           }
           if (pRes.status === 'fulfilled' && pRes.value.data) {
             const p = pRes.value.data;
+            setCachedPatient(clinicId, p);
             const name = [p.firstName, p.middleName, p.lastName].filter(Boolean).join(' ');
             if (name) setPatientName(name);
           }
@@ -98,7 +122,16 @@ export default function ViewXrays() {
     setDeletingId(xray._id);
     try {
       await api.delete(`/api/dentists/xrays/${xray._id}`);
-      setXrays((prev) => prev.filter((x) => x._id !== xray._id));
+      if (clinicId) {
+        invalidateClinicCache(clinicId);
+      } else {
+        invalidateClinicCache();
+      }
+      setXrays((prev) => {
+        const next = prev.filter((x) => x._id !== xray._id);
+        if (clinicId) setCachedXrays(clinicId, next);
+        return next;
+      });
       setConfirmDelete(null);
       toast.success('X-ray deleted.');
     } catch (err: any) {

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
+import { getCachedProfile, invalidateClinicCache, setCachedProfile } from '../lib/clinicCache';
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -26,23 +27,37 @@ export default function Profile() {
     fetchProfile();
   }, []);
 
+  const applyProfile = (d: any) => {
+    if (!d) return;
+    setFirstName(d.firstName || '');
+    setLastName(d.lastName || '');
+    setEmail(d.email || '');
+    setUserName(d.userName || '');
+    setYearsOfExperience(d.yearsOfExperience ?? '');
+    setMedicalId(d.medicalId || '');
+    setClinicAddress(d.clinicAddress || '');
+    setClinicPhone(d.clinicPhone || '');
+  };
+
   const fetchProfile = async () => {
-    setLoading(true);
+    const cached = getCachedProfile<any>();
+    if (cached) {
+      applyProfile(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const res = await api.get('/api/dentists/profile');
       const d = res.data;
       if (d) {
-        setFirstName(d.firstName || '');
-        setLastName(d.lastName || '');
-        setEmail(d.email || '');
-        setUserName(d.userName || '');
-        setYearsOfExperience(d.yearsOfExperience ?? '');
-        setMedicalId(d.medicalId || '');
-        setClinicAddress(d.clinicAddress || '');
-        setClinicPhone(d.clinicPhone || '');
+        setCachedProfile(d);
+        applyProfile(d);
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to load profile details.');
+      if (!cached) {
+        toast.error(err.response?.data?.error || 'Failed to load profile details.');
+      }
     } finally {
       setLoading(false);
     }
@@ -82,11 +97,13 @@ export default function Profile() {
       }
 
       const res = await api.patch('/api/dentists/profile', payload);
+      invalidateClinicCache(undefined, { profile: true });
       toast.success(res.data?.message || 'Profile updated successfully.');
 
       const updatedDentist = res.data?.dentist;
       if (updatedDentist) {
         setUserName(updatedDentist.userName || userName);
+        setCachedProfile(updatedDentist);
       }
 
       setCurrentPassword('');

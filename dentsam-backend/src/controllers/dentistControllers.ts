@@ -13,6 +13,7 @@ import { calculateAge } from '../helpers/calculateAge';
 import Feedback, { IFeedback } from '../models/feedback';
 import XRay, { IXRay } from '../models/xray';
 import { uploadToCloudinary, deleteFromCloudinary } from '../helpers/uploadImage';
+import { cacheGet, cacheSet, cacheDelPrefix, dentistCacheKeys } from '../helpers/cache';
 
 // Allowed fields for patient update — prevents mass-assignment of _id, __v, etc.
 const PATIENT_UPDATE_WHITELIST = [
@@ -64,6 +65,7 @@ export const addPatient = asyncHandler(async (req: Request, res: Response) => {
         patientClinicId: createdPatient.clinicId,
     });
     await dentist.save();
+    await cacheDelPrefix(dentistCacheKeys(dentistId).prefix);
 
     res.json(createdPatient);
 });
@@ -89,6 +91,12 @@ export const addFeedback = asyncHandler(async (req: Request, res: Response) => {
 export const getPatient = asyncHandler(async (req: Request, res: Response) => {
     const dentistId = req.dentistId;
     const { patientClinicId } = req.params;
+    const cacheKey = dentistCacheKeys(dentistId).patient(patientClinicId);
+    const cached = await cacheGet<IPatient>(cacheKey);
+    if (cached) {
+        res.json(cached);
+        return;
+    }
 
     const dentist: IDentist | null = await Dentist.findById(dentistId);
     if (!dentist) {
@@ -117,6 +125,7 @@ export const getPatient = asyncHandler(async (req: Request, res: Response) => {
         return;
     }
 
+    await cacheSet(cacheKey, patient.toObject(), 180);
     res.json(patient);
 });
 
@@ -185,6 +194,7 @@ export const editPatient = asyncHandler(async (req: Request, res: Response) => {
     dentist.patients[patientIndex].patientName = updatedPatient.userName;
     dentist.patients[patientIndex].patientClinicId = updatedPatient.clinicId;
     await dentist.save();
+    await cacheDelPrefix(dentistCacheKeys(dentistId).prefix);
 
     res.json(updatedPatient);
 });
@@ -241,33 +251,50 @@ export const addPatientXray = asyncHandler(async (req: Request, res: Response) =
         return;
     }
 
-    // Call AI detection — failure is logged and surfaced as a status flag,
-    // not silently hidden from the client.
+    // Prefer client-supplied detections when the studio already ran /detect,
+    // avoiding a duplicate Modal round-trip on save.
     let detectionResult: any = undefined;
     let aiStatus: 'success' | 'failed' | 'no_detections' = 'failed';
 
-    try {
-        const formData = new FormData();
-        formData.append(
-            'image_file', xrayFile.buffer,
-            { filename: xrayFile.originalname || 'image.jpg' });
-
-        const aiResponse = await axios.post(AI_MODEL_URL, formData, {
-            headers: { ...formData.getHeaders() },
-            timeout: 120000, // 2 min timeout for cold-starts
-        });
-        detectionResult = aiResponse.data;
-
-        if (Array.isArray(detectionResult) && detectionResult.length > 0) {
-            aiStatus = 'success';
-            console.log(`✅ AI model detection successful: ${detectionResult.length} objects found.`);
-        } else {
-            aiStatus = 'no_detections';
-            console.log('✅ AI model ran successfully — no objects detected.');
+    if (req.body?.detectionResult !== undefined) {
+        try {
+            const parsed =
+                typeof req.body.detectionResult === 'string'
+                    ? JSON.parse(req.body.detectionResult)
+                    : req.body.detectionResult;
+            if (Array.isArray(parsed)) {
+                detectionResult = parsed;
+                aiStatus = parsed.length > 0 ? 'success' : 'no_detections';
+            }
+        } catch {
+            // Fall through cleanly to backend AI call if malformed
         }
-    } catch (error: any) {
-        aiStatus = 'failed';
-        console.error('❌ Error calling AI model:', error?.message);
+    }
+
+    if (detectionResult === undefined) {
+        try {
+            const formData = new FormData();
+            formData.append(
+                'image_file', xrayFile.buffer,
+                { filename: xrayFile.originalname || 'image.jpg' });
+
+            const aiResponse = await axios.post(AI_MODEL_URL, formData, {
+                headers: { ...formData.getHeaders() },
+                timeout: 120000, // 2 min timeout for cold-starts
+            });
+            detectionResult = aiResponse.data;
+
+            if (Array.isArray(detectionResult) && detectionResult.length > 0) {
+                aiStatus = 'success';
+                console.log(`✅ AI model detection successful: ${detectionResult.length} objects found.`);
+            } else {
+                aiStatus = 'no_detections';
+                console.log('✅ AI model ran successfully — no objects detected.');
+            }
+        } catch (error: any) {
+            aiStatus = 'failed';
+            console.error('❌ Error calling AI model:', error?.message);
+        }
     }
 
     let taggedTeeth: string[] = [];
@@ -306,6 +333,7 @@ export const addPatientXray = asyncHandler(async (req: Request, res: Response) =
 
     patient.xRays.push({ xrayId: xray._id });
     await patient.save();
+    await cacheDelPrefix(dentistCacheKeys(dentistId).prefix);
 
     res.status(201).json({ ...xray.toObject(), aiStatus });
 });
@@ -314,6 +342,12 @@ export const addPatientXray = asyncHandler(async (req: Request, res: Response) =
 export const getPatientXrays = asyncHandler(async (req: Request, res: Response) => {
     const dentistId = req.dentistId;
     const { patientClinicId } = req.params;
+    const cacheKey = dentistCacheKeys(dentistId).xrays(patientClinicId);
+    const cached = await cacheGet<IXRay[]>(cacheKey);
+    if (cached) {
+        res.json(cached);
+        return;
+    }
 
     const dentist: IDentist | null = await Dentist.findById(dentistId);
     if (!dentist) {
@@ -331,6 +365,7 @@ export const getPatientXrays = asyncHandler(async (req: Request, res: Response) 
     }
 
     const xrays = await XRay.find({ patientId: patientRef.patientId, dentistId });
+    await cacheSet(cacheKey, xrays.map((x) => x.toObject()), 120);
 
     res.json(xrays);
 });
@@ -355,6 +390,7 @@ export const addDetectionComment = asyncHandler(async (req: Request, res: Respon
 
     xray.detectionComment = comment;
     await xray.save();
+    await cacheDelPrefix(dentistCacheKeys(dentistId).prefix);
 
     res.json(xray);
 });
@@ -387,12 +423,19 @@ export const updateXrayDetails = asyncHandler(async (req: Request, res: Response
     }
 
     await xray.save();
+    await cacheDelPrefix(dentistCacheKeys(dentistId).prefix);
     res.json(xray);
 });
 
 // ================= GET ALL PATIENTS =================
 export const getPatients = asyncHandler(async (req: Request, res: Response) => {
     const dentistId = req.dentistId;
+    const cacheKey = dentistCacheKeys(dentistId).patients;
+    const cached = await cacheGet<any[]>(cacheKey);
+    if (cached) {
+        res.json(cached);
+        return;
+    }
 
     const dentist: IDentist | null = await Dentist.findById(dentistId);
     if (!dentist) {
@@ -428,6 +471,7 @@ export const getPatients = asyncHandler(async (req: Request, res: Response) => {
         xrayCount: countMap.get(String(p._id)) ?? p.xRays?.length ?? 0,
     }));
 
+    await cacheSet(cacheKey, enriched, 120);
     res.json(enriched);
 });
 
@@ -470,6 +514,7 @@ export const deletePatient = asyncHandler(async (req: Request, res: Response) =>
     // Remove from dentist's patients array
     dentist.patients.splice(patientIndex, 1);
     await dentist.save();
+    await cacheDelPrefix(dentistCacheKeys(dentistId).prefix);
 
     res.json({ message: 'Patient and all associated X-rays deleted successfully.' });
 });
@@ -504,6 +549,7 @@ export const deleteXray = asyncHandler(async (req: Request, res: Response) => {
     ]);
 
     await XRay.findByIdAndDelete(xrayId);
+    await cacheDelPrefix(dentistCacheKeys(dentistId).prefix);
 
     res.json({ message: 'X-ray deleted successfully.' });
 });
@@ -511,6 +557,12 @@ export const deleteXray = asyncHandler(async (req: Request, res: Response) => {
 // ================= GET DENTIST PROFILE =================
 export const getDentistProfile = asyncHandler(async (req: Request, res: Response) => {
     const dentistId = req.dentistId;
+    const cacheKey = dentistCacheKeys(dentistId).profile;
+    const cached = await cacheGet<IDentist>(cacheKey);
+    if (cached) {
+        res.json(cached);
+        return;
+    }
 
     const dentist: IDentist | null = await Dentist.findById(dentistId).select(
         '-password -OTP -OTPCreationTime -otpAttempts -otpLockoutUntil -refreshToken -refreshTokenExpiry'
@@ -521,6 +573,7 @@ export const getDentistProfile = asyncHandler(async (req: Request, res: Response
         return;
     }
 
+    await cacheSet(cacheKey, dentist.toObject(), 180);
     res.json(dentist);
 });
 
@@ -575,6 +628,7 @@ export const updateDentistProfile = asyncHandler(async (req: Request, res: Respo
     }
 
     await dentist.save();
+    await cacheDelPrefix(dentistCacheKeys(dentistId).prefix);
 
     const sanitized = dentist.toObject();
     delete (sanitized as any).password;

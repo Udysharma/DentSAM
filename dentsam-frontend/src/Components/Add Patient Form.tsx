@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import registerImage from '../assets/Register patient data.png';
 import api from '../lib/axiosInstance';
+import { invalidateClinicCache } from '../lib/clinicCache';
 
 interface PatientFormData {
   firstName: string;
@@ -73,6 +74,7 @@ function PatientRegister() {
     try {
       const payload = { ...data, middleName: '' };
       await api.post('/api/dentists/patients', payload);
+      invalidateClinicCache();
       setRegisteredPatient(data);
       toast.success('Patient registered successfully.');
     } catch (err: any) {

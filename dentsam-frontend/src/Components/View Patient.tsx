@@ -3,6 +3,14 @@ import { useForm } from 'react-hook-form';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
+import {
+  getCachedPatient,
+  getCachedPatients,
+  getCachedXrays,
+  invalidateClinicCache,
+  setCachedPatient,
+  setCachedXrays,
+} from '../lib/clinicCache';
 
 interface PatientData {
   firstName: string;
@@ -82,16 +90,30 @@ function ViewPatient() {
   };
 
   async function fetchPatient(clinicIdStr: string) {
-    setLoading(true);
+    const cached =
+      getCachedPatient<PatientData>(clinicIdStr) ||
+      getCachedPatients<PatientData>()?.find((p) => String(p.clinicId) === String(clinicIdStr).trim()) ||
+      null;
+
     setError('');
-    setPatient(null);
     setSearchParams({ clinicId: clinicIdStr }, { replace: true });
+
+    if (cached) {
+      setPatient(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+      setPatient(null);
+    }
 
     try {
       const res = await api.get(`/api/dentists/patients/${clinicIdStr}`);
+      setCachedPatient(clinicIdStr, res.data);
       setPatient(res.data);
     } catch (err: any) {
-      setError(err.response?.data?.message || err.response?.data?.error || 'Patient not found');
+      if (!cached) {
+        setError(err.response?.data?.message || err.response?.data?.error || 'Patient not found');
+      }
     } finally {
       setLoading(false);
     }
@@ -103,10 +125,18 @@ function ViewPatient() {
 
   async function onViewXrays() {
     if (!patient) return;
+    const fullName = [patient.firstName, patient.middleName, patient.lastName].filter(Boolean).join(' ');
+    const cachedXrays = getCachedXrays(patient.clinicId);
+    if (cachedXrays) {
+      navigate(`/ViewOldXrays?clinicId=${patient.clinicId}`, {
+        state: { xrays: cachedXrays, clinicId: patient.clinicId, patientName: fullName },
+      });
+      return;
+    }
     setLoading(true);
     try {
       const res = await api.get(`/api/dentists/patients/${patient.clinicId}/xrays`);
-      const fullName = [patient.firstName, patient.middleName, patient.lastName].filter(Boolean).join(' ');
+      setCachedXrays(patient.clinicId, res.data);
       navigate(`/ViewOldXrays?clinicId=${patient.clinicId}`, {
         state: { xrays: res.data, clinicId: patient.clinicId, patientName: fullName },
       });
@@ -143,6 +173,8 @@ function ViewPatient() {
     setEditLoading(true);
     try {
       const res = await api.patch(`/api/dentists/patients/${patient.clinicId}`, data);
+      invalidateClinicCache(patient.clinicId);
+      setCachedPatient(patient.clinicId, res.data);
       setPatient(res.data);
       setShowEditModal(false);
       toast.success('Patient record updated.');
@@ -158,6 +190,7 @@ function ViewPatient() {
     setDeleteLoading(true);
     try {
       await api.delete(`/api/dentists/patients/${patient.clinicId}`);
+      invalidateClinicCache(patient.clinicId);
       setPatient(null);
       setConfirmDelete(false);
       toast.success('Patient deleted.');

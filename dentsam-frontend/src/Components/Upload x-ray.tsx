@@ -3,6 +3,13 @@ import { useForm } from 'react-hook-form';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
+import {
+  getCachedPatient,
+  getCachedPatients,
+  invalidateClinicCache,
+  setCachedPatient,
+  setCachedPatients,
+} from '../lib/clinicCache';
 import { aiUrl } from '../config/api';
 import { CLASS_DATA, getRec } from '../config/constants';
 import { generateTreatmentPlanFromDetections, TreatmentProcedure } from '../config/treatmentPlanHelper';
@@ -157,24 +164,43 @@ function ImageUpload() {
       setPatientSex('');
       return;
     }
-    setFetchingPatient(true);
-    setPatientStatus('idle');
-    try {
-      const res = await api.get<PatientData>(`/api/dentists/patients/${clinicId}`);
-      const d = res.data;
+
+    const applyPatient = (d: PatientData) => {
       setPatientName([d.firstName, d.middleName, d.lastName].filter(Boolean).join(' ') || '');
       setPatientDob(d.birthDate ? d.birthDate.split('T')[0] : '');
       setPatientAge(d.birthDate ? String(calculateAge(d.birthDate)) : d.age ? String(d.age) : '');
       setPatientSex(d.gender || '');
       setPatientStatus('found');
-      toast.success('Patient record loaded.');
+    };
+
+    const cachedSingle =
+      getCachedPatient<PatientData>(clinicId) ||
+      getCachedPatients<PatientData>()?.find((p) => String(p.clinicId) === String(clinicId).trim());
+
+    if (cachedSingle) {
+      applyPatient(cachedSingle);
+    } else {
+      setFetchingPatient(true);
+      setPatientStatus('idle');
+    }
+
+    try {
+      const res = await api.get<PatientData>(`/api/dentists/patients/${clinicId}`);
+      const d = res.data;
+      setCachedPatient(clinicId, d);
+      applyPatient(d);
+      if (!cachedSingle) {
+        toast.success('Patient record loaded.');
+      }
     } catch {
-      setPatientName('');
-      setPatientDob('');
-      setPatientAge('');
-      setPatientSex('');
-      setPatientStatus('not-found');
-      toast.error('Patient not found for this Clinic ID.');
+      if (!cachedSingle) {
+        setPatientName('');
+        setPatientDob('');
+        setPatientAge('');
+        setPatientSex('');
+        setPatientStatus('not-found');
+        toast.error('Patient not found for this Clinic ID.');
+      }
     } finally {
       setFetchingPatient(false);
     }
@@ -183,10 +209,17 @@ function ImageUpload() {
   const handleClinicIdBlur = (e: React.FocusEvent<HTMLInputElement>) => fetchPatientDetails(e.target.value);
 
   useEffect(() => {
+    const cached = getCachedPatients<PatientData>();
+    if (cached) {
+      setClinicPatients(cached);
+    }
     api
       .get<PatientData[]>('/api/dentists/patients')
       .then((res) => {
-        if (Array.isArray(res.data)) setClinicPatients(res.data);
+        if (Array.isArray(res.data)) {
+          setClinicPatients(res.data);
+          setCachedPatients(res.data);
+        }
       })
       .catch(() => {});
   }, []);
@@ -659,7 +692,9 @@ function ImageUpload() {
       if (treatmentPlan.length > 0) {
         formData.append('treatmentPlan', JSON.stringify(treatmentPlan));
       }
+      formData.append('detectionResult', JSON.stringify(boxes));
       await api.post(`/api/dentists/patients/${data.clinicId}/xrays`, formData);
+      invalidateClinicCache(data.clinicId);
       setSaved(true);
       toast.success('X-ray and PDF report saved to patient record.');
     } catch (err: any) {

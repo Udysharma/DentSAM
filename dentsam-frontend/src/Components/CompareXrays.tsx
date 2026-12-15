@@ -2,6 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
+import {
+  getCachedPatients,
+  getCachedXrays,
+  mapPatientRefs,
+  PatientRef,
+  setCachedPatients,
+  setCachedXrays,
+} from '../lib/clinicCache';
 
 interface XRay {
   _id: string;
@@ -13,27 +21,28 @@ interface XRay {
   xrayDate?: string;
 }
 
-interface PatientRef {
-  patientId: string;
-  patientName: string;
-  patientClinicId: number;
-}
-
 export default function CompareXrays() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const prefillClinicId = searchParams.get('clinicId') || (location.state as any)?.clinicId || '';
+  const initialRawPatients = getCachedPatients<any>();
+  const initialClinicId = String(
+    prefillClinicId || (initialRawPatients && initialRawPatients.length > 0 ? initialRawPatients[0].clinicId : '')
+  );
+  const initialXrays = initialClinicId ? getCachedXrays<XRay>(initialClinicId) ?? [] : [];
 
-  const [patients, setPatients] = useState<PatientRef[]>([]);
-  const [selectedClinicId, setSelectedClinicId] = useState<string>(String(prefillClinicId));
-  const [xrays, setXrays] = useState<XRay[]>([]);
+  const [patients, setPatients] = useState<PatientRef[]>(() =>
+    initialRawPatients ? mapPatientRefs(initialRawPatients) : []
+  );
+  const [selectedClinicId, setSelectedClinicId] = useState<string>(initialClinicId);
+  const [xrays, setXrays] = useState<XRay[]>(initialXrays);
   const [loadingPatients, setLoadingPatients] = useState(false);
   const [loadingXrays, setLoadingXrays] = useState(false);
 
   const [xrayAIndex, setXrayAIndex] = useState<number>(0);
-  const [xrayBIndex, setXrayBIndex] = useState<number>(1);
+  const [xrayBIndex, setXrayBIndex] = useState<number>(initialXrays.length >= 2 ? 1 : 0);
 
   const [sliderPos, setSliderPos] = useState<number>(50);
   const [viewMode, setViewMode] = useState<'split' | 'sideBySide'>('split');
@@ -59,48 +68,64 @@ export default function CompareXrays() {
   }, [selectedClinicId]);
 
   const fetchPatients = async () => {
-    setLoadingPatients(true);
+    const cached = getCachedPatients<any>();
+    if (cached && cached.length > 0) {
+      setPatients(mapPatientRefs(cached));
+      if (!selectedClinicId) {
+        setSelectedClinicId(String(cached[0].clinicId));
+      }
+    } else {
+      setLoadingPatients(true);
+    }
+
     try {
       const res = await api.get('/api/dentists/patients');
       if (Array.isArray(res.data)) {
-        setPatients(
-          res.data.map((p: any) => ({
-            patientId: p._id,
-            patientName:
-              [p.firstName, p.lastName].filter(Boolean).join(' ') ||
-              p.userName ||
-              `Patient #${p.clinicId}`,
-            patientClinicId: p.clinicId,
-          }))
-        );
+        setCachedPatients(res.data);
+        setPatients(mapPatientRefs(res.data));
         if (!selectedClinicId && res.data.length > 0) {
           setSelectedClinicId(String(res.data[0].clinicId));
         }
       }
     } catch {
-      toast.error('Failed to load patients list.');
+      if (!cached) {
+        toast.error('Failed to load patients list.');
+      }
     } finally {
       setLoadingPatients(false);
     }
   };
 
   const fetchXrays = async (cid: string) => {
-    setLoadingXrays(true);
+    const cached = getCachedXrays<XRay>(cid);
+    if (cached) {
+      setXrays(cached);
+      setXrayAIndex(0);
+      setXrayBIndex(cached.length >= 2 ? 1 : 0);
+    } else {
+      setLoadingXrays(true);
+    }
+
     try {
       const res = await api.get(`/api/dentists/patients/${cid}/xrays`);
       if (Array.isArray(res.data)) {
+        setCachedXrays(cid, res.data);
         setXrays(res.data);
-        if (res.data.length >= 2) {
-          setXrayAIndex(0);
-          setXrayBIndex(1);
-        } else {
-          setXrayAIndex(0);
-          setXrayBIndex(0);
+        if (!cached || cached.length !== res.data.length) {
+          if (res.data.length >= 2) {
+            setXrayAIndex(0);
+            setXrayBIndex(1);
+          } else {
+            setXrayAIndex(0);
+            setXrayBIndex(0);
+          }
         }
       }
     } catch {
-      toast.error('Failed to load X-rays for selected patient.');
-      setXrays([]);
+      if (!cached) {
+        toast.error('Failed to load X-rays for selected patient.');
+        setXrays([]);
+      }
     } finally {
       setLoadingXrays(false);
     }
