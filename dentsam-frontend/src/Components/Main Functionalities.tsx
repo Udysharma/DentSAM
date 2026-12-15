@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import gsap from 'gsap';
 import api from '../lib/axiosInstance';
 import {
   getCachedPatients,
@@ -145,12 +146,104 @@ export default function MainFunctionalities() {
   const initialProfile = initialCache?.profile ?? getCachedProfile<DoctorProfile>() ?? null;
 
   const [doctorName, setDoctorName] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profile, setProfile] = useState<DoctorProfile | null>(initialProfile);
   const [patients, setPatients] = useState<PatientSummary[]>(initialPatients);
   const [patientsLoading, setPatientsLoading] = useState(!initialCache && initialPatients.length === 0 && !initialProfile);
   const [clock, setClock] = useState(() =>
     new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   );
+  const sidebarRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLButtonElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
+  const animatingRef = useRef(false);
+  const prevOpenRef = useRef(false);
+
+  const reducedMotion = () =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const openSidebar = useCallback(() => {
+    if (sidebarOpen || animatingRef.current) return;
+    setSidebarOpen(true);
+  }, [sidebarOpen]);
+
+  const closeSidebar = useCallback(() => {
+    if (!sidebarOpen || animatingRef.current) return;
+    const panel = sidebarRef.current;
+    if (!panel || reducedMotion()) {
+      setSidebarOpen(false);
+      return;
+    }
+    animatingRef.current = true;
+    gsap.killTweensOf(panel);
+    gsap.to(panel, {
+      opacity: 0,
+      x: -26,
+      scale: 0.96,
+      duration: 0.32,
+      ease: 'power2.inOut',
+      onComplete: () => {
+        animatingRef.current = false;
+        setSidebarOpen(false);
+      },
+    });
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = sidebarOpen;
+    if (reducedMotion()) return;
+
+    if (sidebarOpen && !wasOpen) {
+      const panel = sidebarRef.current;
+      if (!panel) return;
+      animatingRef.current = true;
+      const items = panel.querySelectorAll('.ws-sidebar-anim');
+      const cards = mainRef.current?.querySelectorAll('.ws-card') ?? [];
+      const tl = gsap.timeline({
+        onComplete: () => {
+          animatingRef.current = false;
+        },
+      });
+      tl.fromTo(
+        panel,
+        { opacity: 0, x: -32, scale: 0.95, clipPath: 'inset(0 0 18% 0 round 22px)' },
+        { opacity: 1, x: 0, scale: 1, clipPath: 'inset(0 0 0% 0 round 22px)', duration: 0.52, ease: 'power3.out' }
+      );
+      if (items.length) {
+        tl.fromTo(
+          items,
+          { opacity: 0, y: 14 },
+          { opacity: 1, y: 0, duration: 0.42, stagger: 0.035, ease: 'power3.out' },
+          0.1
+        );
+      }
+      if (cards.length) {
+        gsap.fromTo(
+          cards,
+          { scale: 0.985 },
+          { scale: 1, duration: 0.42, stagger: 0.025, ease: 'power2.out', clearProps: 'transform' }
+        );
+      }
+    } else if (!sidebarOpen && wasOpen) {
+      const bar = barRef.current;
+      const cards = mainRef.current?.querySelectorAll('.ws-card') ?? [];
+      if (bar) {
+        gsap.fromTo(
+          bar,
+          { opacity: 0, y: -10, scale: 0.94 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: 'back.out(1.7)', clearProps: 'transform' }
+        );
+      }
+      if (cards.length) {
+        gsap.fromTo(
+          cards,
+          { scale: 0.985 },
+          { scale: 1, duration: 0.4, stagger: 0.02, ease: 'power2.out', clearProps: 'transform' }
+        );
+      }
+    }
+  }, [sidebarOpen]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -222,18 +315,260 @@ export default function MainFunctionalities() {
       ? `${profile.firstName || ''} ${profile.lastName || ''}`.trim()
       : doctorName;
 
+  const cleanName = fullName.replace(/^dr\.?\s+/i, '').trim();
+  const nameParts = cleanName ? cleanName.split(/\s+/) : [];
+  const docLead = nameParts.length > 1 ? `Dr. ${nameParts.slice(0, -1).join(' ')}` : cleanName ? `Dr. ${cleanName}` : 'Clinician';
+  const docAccent = nameParts.length > 1 ? nameParts[nameParts.length - 1] : cleanName ? '' : 'Desk';
+  const docInitials =
+    nameParts.length >= 2
+      ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`.toUpperCase()
+      : cleanName
+        ? cleanName.slice(0, 2).toUpperCase()
+        : 'DS';
+  const displayDoctorName = fullName
+    ? /^dr\.?\s/i.test(fullName)
+      ? `${fullName}.`
+      : `Dr. ${fullName}.`
+    : 'Clinician Desk.';
+
   const recentPatients = patients.slice(-4).reverse();
 
   return (
-    <div className="ed-page">
+    <div className="ed-page ws-page">
       <style>{`
+        .ws-page {
+          padding-top: calc(var(--header-height) + clamp(44px, 6vw, 76px));
+        }
+        .ws-topbar {
+          width: var(--page);
+          margin: 0 auto 28px;
+        }
+        .ws-doctor-bar {
+          position: relative;
+          overflow: hidden;
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: clamp(16px, 2.5vw, 32px);
+          padding: clamp(16px, 2vw, 22px) clamp(20px, 2.6vw, 28px);
+          border: 1px solid var(--glass-border, var(--line));
+          border-radius: var(--glass-radius, 22px);
+          background: var(--glass-bg, var(--paper));
+          box-shadow: var(--glass-shadow);
+          backdrop-filter: blur(var(--glass-blur, 24px));
+          -webkit-backdrop-filter: blur(var(--glass-blur, 24px));
+          color: var(--ink);
+          cursor: pointer;
+          transition: transform 280ms var(--ease), border-color 280ms ease, box-shadow 280ms ease;
+        }
+        .ws-doctor-bar::after {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.08) 50%, transparent 78%);
+          transform: translateX(-110%);
+          transition: transform 760ms var(--ease);
+          pointer-events: none;
+        }
+        .ws-doctor-bar:hover::after,
+        .ws-doctor-bar:focus-visible::after {
+          transform: translateX(110%);
+        }
+        .ws-doctor-bar:hover,
+        .ws-doctor-bar:focus-visible {
+          transform: translateY(-2px);
+          border-color: rgba(127, 184, 234, 0.78);
+          box-shadow: 0 18px 48px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(127, 184, 234, 0.3);
+          outline: none;
+        }
+        .ws-doctor-bar:active {
+          transform: scale(0.992);
+        }
+        .ws-doctor-bar__brand {
+          display: flex;
+          align-items: center;
+          gap: clamp(14px, 1.8vw, 20px);
+          min-width: 0;
+        }
+        .ws-doc-medallion {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: clamp(46px, 4.2vw, 52px);
+          height: clamp(46px, 4.2vw, 52px);
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.07);
+          border: 1px solid var(--glass-border, var(--line));
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+          font-family: var(--serif);
+          font-size: clamp(17px, 1.6vw, 20px);
+          font-weight: 600;
+          letter-spacing: 0.08em;
+          color: var(--ink);
+          flex-shrink: 0;
+        }
+        :root:not([data-theme='dark']) .ws-doc-medallion {
+          background: rgba(255, 255, 255, 0.7);
+        }
+        .ws-doc-medallion__orbit {
+          position: absolute;
+          inset: -5px;
+          border-radius: 50%;
+          border: 1px dashed var(--line);
+          animation: ws-orbit 20s linear infinite;
+          pointer-events: none;
+        }
+        .ws-doc-medallion__dot {
+          position: absolute;
+          right: 1px;
+          bottom: 1px;
+          width: 10px;
+          height: 10px;
+          border-radius: 50%;
+          background: var(--green, #34d399);
+          border: 2px solid var(--bone, #0a0f14);
+          box-shadow: 0 0 8px rgba(52, 211, 153, 0.75);
+        }
+        @keyframes ws-orbit {
+          to { transform: rotate(360deg); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ws-doc-medallion__orbit { animation: none; }
+        }
+        .ws-doctor-bar__name {
+          font-family: var(--serif);
+          font-size: clamp(26px, 2.7vw, 36px);
+          font-weight: 600;
+          letter-spacing: -0.02em;
+          line-height: 1.05;
+          color: var(--ink);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .ws-doctor-bar__name em,
+        .ws-sidebar h1 em {
+          font-style: italic;
+          font-weight: 500;
+          padding-left: 0.2em;
+          color: var(--ink-soft);
+          opacity: 0.88;
+        }
+        .ws-doctor-bar__mid {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          flex: 1;
+          justify-content: center;
+          min-width: 0;
+        }
+        .ws-doctor-bar__rule {
+          flex: 1;
+          max-width: 140px;
+          height: 1px;
+          background: linear-gradient(90deg, transparent, var(--line-soft), transparent);
+        }
+        .ws-doctor-bar__meta {
+          display: inline-flex;
+          align-items: center;
+          gap: 12px;
+          padding: 7px 14px;
+          border-radius: 999px;
+          border: 1px solid var(--line-soft, var(--line));
+          background: rgba(255, 255, 255, 0.04);
+          font-family: var(--mono);
+          font-size: 10px;
+          font-weight: 600;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+          color: var(--muted);
+          white-space: nowrap;
+        }
+        :root:not([data-theme='dark']) .ws-doctor-bar__meta {
+          background: rgba(255, 255, 255, 0.55);
+        }
+        .ws-doctor-bar__meta strong {
+          color: var(--ink-soft);
+          font-weight: 600;
+        }
+        .ws-doctor-bar__right {
+          display: inline-flex;
+          align-items: center;
+          gap: 12px;
+          flex-shrink: 0;
+        }
+        .ws-doctor-bar__cta {
+          font-family: var(--mono);
+          font-size: 10px;
+          font-weight: 600;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          color: var(--muted);
+          transition: color 200ms ease;
+        }
+        .ws-doctor-bar:hover .ws-doctor-bar__cta {
+          color: var(--ink);
+        }
+        .ws-doctor-bar__icon {
+          display: inline-flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 4.5px;
+          width: 42px;
+          height: 42px;
+          border-radius: 50%;
+          border: 1px solid var(--glass-border, var(--line));
+          background: rgba(255, 255, 255, 0.06);
+          color: var(--ink-soft);
+          flex-shrink: 0;
+          transition: border-color 220ms ease, background 220ms ease, color 220ms ease;
+        }
+        :root:not([data-theme='dark']) .ws-doctor-bar__icon {
+          background: rgba(255, 255, 255, 0.72);
+        }
+        .ws-doctor-bar__icon i {
+          display: block;
+          width: 16px;
+          height: 1.6px;
+          border-radius: 2px;
+          background: currentColor;
+          transition: transform 260ms var(--ease), width 260ms var(--ease);
+        }
+        .ws-doctor-bar__icon i:nth-child(2) {
+          width: 11px;
+        }
+        .ws-doctor-bar:hover .ws-doctor-bar__icon {
+          border-color: rgba(127, 184, 234, 0.78);
+          background: rgba(255, 255, 255, 0.12);
+          color: var(--ink);
+        }
+        .ws-doctor-bar:hover .ws-doctor-bar__icon i:nth-child(2) {
+          width: 17px;
+          transform: translateX(1px);
+        }
+        @media (max-width: 980px) {
+          .ws-doctor-bar__mid {
+            display: none;
+          }
+        }
+        @media (max-width: 560px) {
+          .ws-doctor-bar__cta {
+            display: none;
+          }
+        }
         .ws-shell {
           width: var(--page);
           margin-inline: auto;
           display: grid;
-          grid-template-columns: minmax(300px, 0.37fr) minmax(0, 0.63fr);
+          grid-template-columns: minmax(0, 1fr);
           gap: clamp(28px, 4vw, 52px);
           align-items: start;
+        }
+        .ws-shell.is-open {
+          grid-template-columns: minmax(305px, 0.36fr) minmax(0, 0.64fr);
         }
         .ws-sidebar {
           position: sticky;
@@ -243,6 +578,47 @@ export default function MainFunctionalities() {
           padding: clamp(24px, 3vw, 36px);
           overflow: hidden;
           isolation: isolate;
+          will-change: transform, opacity;
+        }
+        .ws-sidebar-toggle {
+          width: 100%;
+          text-align: left;
+          background: none;
+          border: 0;
+          padding: 0;
+          color: inherit;
+          cursor: pointer;
+          display: block;
+        }
+        .ws-sidebar-toggle:focus-visible {
+          outline: 1px solid rgba(127, 184, 234, 0.7);
+          outline-offset: 6px;
+          border-radius: 10px;
+        }
+        .ws-sidebar-hint {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          font-family: var(--mono);
+          font-size: 9px;
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+          color: var(--muted);
+          opacity: 0.75;
+          transition: color 200ms ease, opacity 200ms ease;
+        }
+        .ws-sidebar-toggle:hover .ws-sidebar-hint {
+          color: var(--ice);
+          opacity: 1;
+        }
+        @media (max-width: 520px) {
+          .ws-doctor-bar {
+            padding: 14px 16px;
+            border-radius: 22px;
+          }
+          .ws-doctor-bar__name {
+            font-size: 24px;
+          }
         }
         .ws-sidebar-svg {
           position: absolute;
@@ -358,6 +734,10 @@ export default function MainFunctionalities() {
         }
         .ws-grid {
           display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 14px;
+        }
+        .ws-shell.is-open .ws-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 14px;
         }
@@ -442,8 +822,14 @@ export default function MainFunctionalities() {
           border-bottom: 1px solid var(--line);
           background: var(--paper);
         }
+        @media (max-width: 1200px) {
+          .ws-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
         @media (max-width: 1040px) {
-          .ws-shell {
+          .ws-shell,
+          .ws-shell.is-open {
             grid-template-columns: 1fr;
           }
           .ws-sidebar {
@@ -451,118 +837,198 @@ export default function MainFunctionalities() {
           }
         }
         @media (max-width: 680px) {
-          .ws-grid {
+          .ws-grid,
+          .ws-shell.is-open .ws-grid {
             grid-template-columns: 1fr;
           }
         }
       `}</style>
 
-      <div className="ws-shell">
-        {/* ── LEFT COLUMN: CLINICIAN NAME, DETAILS & LIVE TELEMETRY ── */}
-        <aside className="ws-sidebar" aria-label="Clinician profile and status">
-          <svg
-            className="ws-sidebar-svg"
-            viewBox="0 0 120 120"
-            fill="none"
-            aria-hidden="true"
+      {/* ── COLLAPSED DOCTOR MENU BAR (ONLY NAME WHEN CLOSED) ── */}
+      {!sidebarOpen && (
+        <div className="ws-topbar">
+          <button
+            ref={barRef}
+            type="button"
+            className="ws-doctor-bar"
+            onClick={openSidebar}
+            aria-expanded={false}
+            aria-controls="ws-doctor-panel"
+            aria-label={`Open clinician profile menu for ${displayDoctorName}`}
           >
-            <circle cx="60" cy="60" r="50" stroke="currentColor" strokeWidth="1" strokeDasharray="3 4" />
-            <circle cx="60" cy="60" r="34" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1" />
-            <path
-              d="M60 32 C47 32 40 41 39 51 C38 60 43 68 45 77 C47 85 49 91 53 91 C56 91 58 83 60 77 C62 83 64 91 67 91 C71 91 73 85 75 77 C77 68 82 60 81 51 C80 41 73 32 60 32 Z"
-              stroke="currentColor"
-              strokeWidth="1.25"
-            />
-            <circle cx="96" cy="24" r="3" fill="var(--red)" />
-          </svg>
-
-          <p className="section-number" style={{ margin: 0 }}>
-            <span className="live-dot" aria-hidden="true" />
-            {getGreeting()} · Clinical Desk
-          </p>
-
-          <h1>{fullName ? (/^dr\.?\s/i.test(fullName) ? `${fullName}.` : `Dr. ${fullName}.`) : 'Clinician Desk.'}</h1>
-          <p className="ws-meta-time">
-            LOCAL TIME · {clock} · CTRL+K
-          </p>
-
-          <ul className="ws-detail-list">
-            <li>
-              <span>License ID</span>
-              <span>{profile?.medicalId || 'Not set'}</span>
-            </li>
-            <li>
-              <span>Experience</span>
-              <span>
-                {profile?.yearsOfExperience !== undefined && profile?.yearsOfExperience !== ''
-                  ? `${profile.yearsOfExperience} yrs`
-                  : '—'}
+            <span className="ws-doctor-bar__brand">
+              <span className="ws-doc-medallion" aria-hidden="true">
+                <span className="ws-doc-medallion__orbit" />
+                {docInitials}
+                <span className="ws-doc-medallion__dot" />
               </span>
-            </li>
-            <li>
-              <span>Email</span>
-              <span>{profile?.email || '—'}</span>
-            </li>
-            <li>
-              <span>Clinic Phone</span>
-              <span>{profile?.clinicPhone || '—'}</span>
-            </li>
-            <li>
-              <span>Clinic Address</span>
-              <span>{profile?.clinicAddress || 'Update in Profile'}</span>
-            </li>
-          </ul>
-
-          <div className="ws-mini-stats">
-            <div className="ws-mini-stat">
-              <strong>{patientsLoading ? '—' : patients.length}</strong>
-              <span>Patients</span>
-            </div>
-            <div className="ws-mini-stat">
-              <strong>{patientsLoading ? '—' : patients.reduce((acc, p) => acc + (p.xrayCount ?? 0), 0)}</strong>
-              <span>Saved OPGs</span>
-            </div>
-            <div className="ws-mini-stat">
-              <strong>6 Classes</strong>
-              <span>Pathologies</span>
-            </div>
-            <div className="ws-mini-stat">
-              <strong>3 Active</strong>
-              <span>AI Engines</span>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <Link to="/ImageUpload" className="ed-btn" style={{ flex: '1 1 auto' }}>
-              <span>New X-Ray Scan</span>
-              <span aria-hidden="true">↗</span>
-            </Link>
-            <Link to="/Profile" className="ed-btn ed-btn--ghost">
-              <span>Edit Details</span>
-            </Link>
-          </div>
-
-          <div className="ws-sidebar-engines">
-            <span className="section-number" style={{ margin: '0 0 2px' }}>
-              Inference Engines
+              <span className="ws-doctor-bar__name">
+                {docLead}
+                {docAccent ? <em>{docAccent}.</em> : '.'}
+              </span>
             </span>
-            {AI_MODELS.map((m) => (
-              <div key={m.name} className="ws-engine-row">
-                <div>
-                  <strong>{m.name}</strong>{' '}
-                  <span style={{ color: 'var(--muted)', fontSize: '11px' }}>· {m.role}</span>
-                </div>
-                <span style={{ fontFamily: 'var(--mono)', fontSize: '10px', textTransform: 'uppercase' }}>
-                  <span className="live-dot" aria-hidden="true" />
-                  {m.status}
+
+            <span className="ws-doctor-bar__mid" aria-hidden="true">
+              <span className="ws-doctor-bar__rule" />
+              <span className="ws-doctor-bar__meta">
+                <span>{getGreeting()} · Clinical Desk</span>
+                <span>·</span>
+                <strong>{clock}</strong>
+                <span>·</span>
+                <span>Ctrl+K</span>
+              </span>
+              <span className="ws-doctor-bar__rule" />
+            </span>
+
+            <span className="ws-doctor-bar__right">
+              <span className="ws-doctor-bar__cta">Details</span>
+              <span className="ws-doctor-bar__icon" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+            </span>
+          </button>
+        </div>
+      )}
+
+      <div className={`ws-shell${sidebarOpen ? ' is-open' : ''}`}>
+        {/* ── LEFT COLUMN: EXPANDED CLINICIAN PANEL (NO X BUTTON — CLICK HEADER OR DOUBLE-CLICK PANEL TO MINIMIZE) ── */}
+        {sidebarOpen && (
+          <aside
+            ref={sidebarRef}
+            id="ws-doctor-panel"
+            className="ws-sidebar"
+            aria-label="Clinician profile and status"
+            onDoubleClick={(e) => {
+              if ((e.target as HTMLElement).closest('a, button')) return;
+              closeSidebar();
+            }}
+          >
+            <svg
+              className="ws-sidebar-svg"
+              viewBox="0 0 120 120"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle cx="60" cy="60" r="50" stroke="currentColor" strokeWidth="1" strokeDasharray="3 4" />
+              <circle cx="60" cy="60" r="34" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1" />
+              <path
+                d="M60 32 C47 32 40 41 39 51 C38 60 43 68 45 77 C47 85 49 91 53 91 C56 91 58 83 60 77 C62 83 64 91 67 91 C71 91 73 85 75 77 C77 68 82 60 81 51 C80 41 73 32 60 32 Z"
+                stroke="currentColor"
+                strokeWidth="1.25"
+              />
+              <circle cx="96" cy="24" r="3" fill="var(--red)" />
+            </svg>
+
+            <div
+              role="button"
+              tabIndex={0}
+              className="ws-sidebar-toggle ws-sidebar-anim"
+              onClick={closeSidebar}
+              onDoubleClick={closeSidebar}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  closeSidebar();
+                }
+              }}
+              aria-expanded={true}
+              aria-label="Minimize clinician profile panel"
+              title="Click or double-click to minimize"
+            >
+              <p className="section-number" style={{ margin: 0 }}>
+                <span className="live-dot" aria-hidden="true" />
+                {getGreeting()} · Clinical Desk
+              </p>
+
+              <h1>
+                {docLead}
+                {docAccent ? <em>{docAccent}.</em> : '.'}
+              </h1>
+              <p className="ws-meta-time">
+                LOCAL TIME · {clock} · CTRL+K
+              </p>
+            </div>
+
+            <ul className="ws-detail-list ws-sidebar-anim">
+              <li>
+                <span>License ID</span>
+                <span>{profile?.medicalId || 'Not set'}</span>
+              </li>
+              <li>
+                <span>Experience</span>
+                <span>
+                  {profile?.yearsOfExperience !== undefined && profile?.yearsOfExperience !== ''
+                    ? `${profile.yearsOfExperience} yrs`
+                    : '—'}
                 </span>
+              </li>
+              <li>
+                <span>Email</span>
+                <span>{profile?.email || '—'}</span>
+              </li>
+              <li>
+                <span>Clinic Phone</span>
+                <span>{profile?.clinicPhone || '—'}</span>
+              </li>
+              <li>
+                <span>Clinic Address</span>
+                <span>{profile?.clinicAddress || 'Update in Profile'}</span>
+              </li>
+            </ul>
+
+            <div className="ws-mini-stats ws-sidebar-anim">
+              <div className="ws-mini-stat">
+                <strong>{patientsLoading ? '—' : patients.length}</strong>
+                <span>Patients</span>
               </div>
-            ))}
-          </div>
-        </aside>
+              <div className="ws-mini-stat">
+                <strong>{patientsLoading ? '—' : patients.reduce((acc, p) => acc + (p.xrayCount ?? 0), 0)}</strong>
+                <span>Saved OPGs</span>
+              </div>
+              <div className="ws-mini-stat">
+                <strong>6 Classes</strong>
+                <span>Pathologies</span>
+              </div>
+              <div className="ws-mini-stat">
+                <strong>3 Active</strong>
+                <span>AI Engines</span>
+              </div>
+            </div>
+
+            <div className="ws-sidebar-anim" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <Link to="/ImageUpload" className="ed-btn" style={{ flex: '1 1 auto' }}>
+                <span>New X-Ray Scan</span>
+                <span aria-hidden="true">↗</span>
+              </Link>
+              <Link to="/Profile" className="ed-btn ed-btn--ghost">
+                <span>Edit Details</span>
+              </Link>
+            </div>
+
+            <div className="ws-sidebar-engines ws-sidebar-anim">
+              <span className="section-number" style={{ margin: '0 0 2px' }}>
+                Inference Engines
+              </span>
+              {AI_MODELS.map((m) => (
+                <div key={m.name} className="ws-engine-row">
+                  <div>
+                    <strong>{m.name}</strong>{' '}
+                    <span style={{ color: 'var(--muted)', fontSize: '11px' }}>· {m.role}</span>
+                  </div>
+                  <span style={{ fontFamily: 'var(--mono)', fontSize: '10px', textTransform: 'uppercase' }}>
+                    <span className="live-dot" aria-hidden="true" />
+                    {m.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </aside>
+        )}
 
         {/* ── RIGHT COLUMN: SERVICES CARDS GRID & QUICK CHART ACTIONS ── */}
-        <div className="ws-main">
+        <div className="ws-main" ref={mainRef}>
           <section aria-labelledby="ws-services-title">
             <div className="ws-section-head">
               <div>
