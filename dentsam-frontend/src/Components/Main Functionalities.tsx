@@ -379,7 +379,7 @@ export default function MainFunctionalities() {
         .ws-card:hover .status-chip,
         .ws-card:focus-visible .status-chip,
         .ws-card:active .status-chip {
-          border-color: rgba(255, 49, 38, 0.55);
+          border-color: rgba(127, 184, 234, 0.65);
           color: var(--red);
         }
         .ws-title {
@@ -456,7 +456,7 @@ export default function MainFunctionalities() {
               stroke="currentColor"
               strokeWidth="1.25"
             />
-            <circle cx="96" cy="24" r="3" fill="#ff3126" />
+            <circle cx="96" cy="24" r="3" fill="var(--red)" />
           </svg>
 
           <p className="section-number" style={{ margin: 0 }}>

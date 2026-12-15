@@ -5,6 +5,18 @@ import { Toaster } from 'sonner';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import './App.css';
+import './theme/glass.css';
+import '@fontsource/cormorant-garamond/500.css';
+import '@fontsource/cormorant-garamond/600.css';
+import '@fontsource/cormorant-garamond/700.css';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import VideoBackground from './theme/VideoBackground';
+import Preloader from './theme/Preloader';
+import SmoothScroll from './theme/SmoothScroll';
+import PageMotion from './theme/PageMotion';
 import Home from './Components/Home ';
 import NavBar from './Components/NavBar';
 import SiteFooter from './Components/SiteFooter';
@@ -92,15 +104,20 @@ function ThemedToaster() {
     <Toaster
       theme={theme as 'light' | 'dark'}
       position="bottom-right"
+      offset={{ bottom: 76, right: 18 }}
       closeButton
       toastOptions={{
         style: {
-          borderRadius: '0px',
-          border: '1px solid var(--ink)',
-          background: 'var(--bone)',
+          borderRadius: '16px',
+          border: '1px solid var(--glass-border)',
+          background: 'var(--app-surface-glass-2)',
+          backdropFilter: 'blur(18px)',
+          WebkitBackdropFilter: 'blur(18px)',
+          boxShadow: 'var(--glass-shadow)',
           color: 'var(--ink)',
-          fontFamily: 'var(--mono)',
-          fontSize: '11px',
+          fontFamily: 'var(--sans)',
+          fontSize: '12px',
+          fontWeight: 500,
         },
       }}
     />
@@ -196,7 +213,11 @@ function App() {
           <ErrorBoundary>
             <OAuthTokenHandler />
             <ServerWarmupHandler />
-            <div style={{ minHeight: '100svh', background: 'var(--bone)', color: 'var(--ink)' }}>
+            <VideoBackground />
+            <Preloader />
+            <SmoothScroll />
+            <PageMotion />
+            <div className="glass-shell">
               <ScrollReadingProgress />
               <NavProgressBar />
               <NavBar />

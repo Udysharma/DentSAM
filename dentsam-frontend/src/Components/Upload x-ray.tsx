@@ -741,13 +741,13 @@ function ImageUpload() {
                   className={`studio-dropzone${isDragActive ? ' drag-active' : ''}`}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <p className="section-number" style={{ color: 'rgba(241,238,230,0.65)' }}>
+                  <p className="section-number">
                     OPG Input · Drag &amp; Drop
                   </p>
                   <h2 style={{ margin: '0 0 12px', fontSize: '28px', letterSpacing: '-0.04em' }}>
                     Drop panoramic dental X-ray
                   </h2>
-                  <p style={{ margin: '0 0 20px', fontSize: '13px', color: 'rgba(241,238,230,0.72)' }}>
+                  <p style={{ margin: '0 0 20px', fontSize: '13px', color: 'var(--ink-soft)' }}>
                     Supports JPEG, PNG, WEBP, and BMP. Inference runs immediately upon upload.
                   </p>
                   <span className="status-chip">Browse Local Files ↗</span>

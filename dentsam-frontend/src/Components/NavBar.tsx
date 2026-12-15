@@ -216,6 +216,11 @@ export default function NavBar() {
         <span className="brand-word">DentSAM</span>
       </button>
 
+      <span className="nav-hover-cue" aria-hidden="true">
+        <i />
+        <span>Menu</span>
+      </span>
+
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         <button
           type="button"

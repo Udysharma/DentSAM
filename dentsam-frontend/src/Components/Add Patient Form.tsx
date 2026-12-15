@@ -204,7 +204,7 @@ function PatientRegister() {
             </p>
           </div>
 
-          <div style={{ border: '1px solid var(--line)', background: 'var(--bone)', padding: '18px' }}>
+          <div className="reg-image-box" style={{ border: '1px solid var(--glass-border)', padding: '18px' }}>
             <img
               src={registerImage}
               alt="Patient registration"

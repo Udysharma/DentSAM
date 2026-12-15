@@ -235,55 +235,24 @@ function DisplayDetection() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', alignItems: 'start' }}>
           {/* LEFT: CANVAS + DETECTIONS */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ border: '1px solid var(--ink)', background: '#090908', color: '#f1eee6' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '8px',
-                  padding: '12px 16px',
-                  borderBottom: '1px solid rgba(241,238,230,0.18)',
-                  fontFamily: 'var(--mono)',
-                  fontSize: '10px',
-                  textTransform: 'uppercase',
-                }}
-              >
+            <div className="studio-viewport-wrap">
+              <div className="studio-toolbar">
                 <span>X-Ray Overlay</span>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                   {(['box', 'mask', 'combined'] as const).map((m) => (
                     <button
                       key={m}
                       type="button"
+                      className={`studio-tool-btn${viewMode === m ? ' active' : ''}`}
                       onClick={() => setViewMode(m)}
-                      style={{
-                        padding: '5px 10px',
-                        border: '1px solid rgba(241,238,230,0.3)',
-                        background: viewMode === m ? '#f1eee6' : 'transparent',
-                        color: viewMode === m ? '#11110f' : '#f1eee6',
-                        fontFamily: 'var(--mono)',
-                        fontSize: '10px',
-                        textTransform: 'uppercase',
-                        cursor: 'pointer',
-                      }}
                     >
                       {m}
                     </button>
                   ))}
                   <button
                     type="button"
+                    className="studio-tool-btn"
                     onClick={handleFullscreen}
-                    style={{
-                      padding: '5px 10px',
-                      border: '1px solid rgba(241,238,230,0.3)',
-                      background: 'transparent',
-                      color: '#f1eee6',
-                      fontFamily: 'var(--mono)',
-                      fontSize: '10px',
-                      textTransform: 'uppercase',
-                      cursor: 'pointer',
-                    }}
                   >
                     {isFullscreen ? 'Exit' : 'Fullscreen'}
                   </button>
@@ -293,7 +262,7 @@ function DisplayDetection() {
               <div
                 style={{
                   padding: '10px 16px',
-                  borderBottom: '1px solid rgba(241,238,230,0.14)',
+                  borderBottom: '1px solid var(--line-soft)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '12px',
@@ -319,11 +288,11 @@ function DisplayDetection() {
 
               <div
                 ref={canvasWrapRef}
+                className="studio-viewport"
                 style={{
                   padding: '16px',
                   display: 'flex',
                   justifyContent: 'center',
-                  background: '#090908',
                   ...(isFullscreen ? { position: 'fixed', inset: 0, zIndex: 9999 } : {}),
                 }}
               >
@@ -374,8 +343,9 @@ function DisplayDetection() {
                           justifyContent: 'space-between',
                           alignItems: 'center',
                           padding: '10px 14px',
+                          borderRadius: '14px',
                           border: '1px solid ' + (selected ? 'var(--ink)' : 'var(--line)'),
-                          background: selected ? 'var(--ink)' : 'var(--bone)',
+                          background: selected ? 'var(--ink)' : 'var(--paper)',
                           color: selected ? 'var(--bone)' : 'var(--ink)',
                           cursor: 'pointer',
                         }}

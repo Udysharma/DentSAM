@@ -427,7 +427,7 @@ export default function CostAnalyzer() {
                 </div>
               </div>
 
-              <div style={{ border: '1px solid var(--ink)', background: 'var(--bone)', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
+              <div style={{ border: '1px solid var(--glass-border)', borderRadius: '14px', background: 'var(--paper)', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--mono)', fontSize: '11px' }}>
                   <span style={{ color: 'var(--muted)' }}>SUBTOTAL RANGE</span>
                   <strong>₹{rawMinTotal.toLocaleString('en-IN')} – ₹{rawMaxTotal.toLocaleString('en-IN')}</strong>

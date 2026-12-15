@@ -1,7 +1,9 @@
 import { Link, useNavigate } from 'react-router-dom';
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import WebGLField from './WebGLField';
+import HeroGlassCards from '../theme/HeroGlassCards';
+import PipelineDiagram from './PipelineDiagram';
+import Monogram3D from './Monogram3D';
 import SampleOpgDemo from './SampleOpgDemo';
 import { CLASS_DATA } from '../config/constants';
 import { apiUrl } from '../config/api';
@@ -129,26 +131,26 @@ function CardArt({ palette }: { palette: CapabilityItem['palette'] }) {
           strokeWidth="1"
           strokeDasharray="4 4"
         />
-        <line x1="380" y1="28" x2="380" y2="322" stroke="#ff3126" strokeWidth="1.5" />
-        <circle cx="380" cy="175" r="10" stroke="currentColor" strokeWidth="1.5" fill="var(--card-bg, #ede8dc)" />
+        <line x1="380" y1="28" x2="380" y2="322" stroke="var(--red)" strokeWidth="1.5" />
+        <circle cx="380" cy="175" r="10" stroke="currentColor" strokeWidth="1.5" fill="var(--card-bg, transparent)" />
         <circle cx="295" cy="135" r="3" fill="currentColor" />
-        <circle cx="462" cy="212" r="3" fill="#ff3126" />
+        <circle cx="462" cy="212" r="3" fill="var(--red)" />
       </svg>
     );
   }
   return (
     <svg className="project-card__art" viewBox="0 0 600 420" fill="none" aria-hidden="true">
       <rect x="292" y="50" width="172" height="224" stroke="currentColor" strokeOpacity="0.18" strokeWidth="1" />
-      <path d="M 292 66 L 292 50 L 308 50" stroke="#ff3126" strokeWidth="1.5" />
-      <path d="M 448 274 L 464 274 L 464 258" stroke="#ff3126" strokeWidth="1.5" />
+      <path d="M 292 66 L 292 50 L 308 50" stroke="var(--red)" strokeWidth="1.5" />
+      <path d="M 448 274 L 464 274 L 464 258" stroke="var(--red)" strokeWidth="1.5" />
       <path
         d="M 378 68 C 340 68, 316 94, 314 126 C 312 152, 326 176, 332 204 C 336 226, 342 254, 354 256 C 364 258, 370 232, 378 214 C 386 232, 392 258, 402 256 C 414 254, 420 226, 424 204 C 430 176, 444 152, 442 126 C 440 94, 416 68, 378 68 Z"
         stroke="currentColor"
         strokeOpacity="0.48"
         strokeWidth="1.4"
       />
-      <line x1="378" y1="68" x2="378" y2="214" stroke="#ff3126" strokeOpacity="0.55" strokeDasharray="4 4" />
-      <circle cx="354" cy="256" r="3" fill="#ff3126" />
+      <line x1="378" y1="68" x2="378" y2="214" stroke="var(--red)" strokeOpacity="0.55" strokeDasharray="4 4" />
+      <circle cx="354" cy="256" r="3" fill="var(--red)" />
     </svg>
   );
 }
@@ -219,7 +221,7 @@ export default function Home() {
     <div>
       {/* ── HERO ── */}
       <section className="hero founder-hero" aria-labelledby="hero-title">
-        <WebGLField mode={0} />
+        <HeroGlassCards />
         <div className="hero-index">
           <span>DentSAM · Dental OPG Platform</span>
           <span>YOLO11 · MOBILESAM · CLINICAL CHARTS</span>
@@ -341,13 +343,7 @@ export default function Home() {
 
       {/* ── 03 / MONOGRAM & CHAIRSIDE REVIEW ── */}
       <section className="section founder-thesis" aria-labelledby="thesis-title">
-        <div className="portrait-frame ed-reveal">
-          <div className="portrait-monogram" aria-hidden="true">
-            <span>D</span>
-            <span>S</span>
-          </div>
-          <p>DentSAM · YOLO11 + MobileSAM · Panoramic OPG</p>
-        </div>
+        <Monogram3D />
 
         <div className="thesis-copy ed-reveal">
           <p className="section-number">03 / Chairside review</p>
@@ -400,17 +396,7 @@ export default function Home() {
 
       {/* ── 04 / STACK DIAGRAM ── */}
       <section className="section build-teaser" aria-labelledby="stack-title">
-        <div className="build-diagram ed-reveal" aria-hidden="true">
-          <span>OPG Radiograph Upload</span>
-          <i />
-          <span>React + HTML5 Canvas Viewer</span>
-          <i />
-          <span>FastAPI · YOLO11 + MobileSAM</span>
-          <i />
-          <span>Express API + MongoDB Atlas</span>
-          <i />
-          <span>Cloudinary Storage + jsPDF</span>
-        </div>
+        <PipelineDiagram />
 
         <div className="ed-reveal">
           <p className="section-number">05 / Architecture</p>
@@ -418,8 +404,15 @@ export default function Home() {
           <p>
             The React frontend draws bounding boxes and segmentation masks directly on an HTML5
             Canvas. Node.js handles clinic login, OTP verification, and patient records, while a
-            Python FastAPI service runs the YOLO11 and MobileSAM models.
+            Python FastAPI service runs the YOLO11 and MobileSAM models — packaged with Docker and
+            orchestrated on Kubernetes.
           </p>
+          <div className="infra-pills" aria-label="Deployment and container infrastructure">
+            <span>Docker</span>
+            <span>Kubernetes</span>
+            <span>FastAPI</span>
+            <span>Express API</span>
+          </div>
           <Link className="text-link" to={isLoggedIn ? '/MainFunctions' : '/Register'}>
             {isLoggedIn ? 'Go to workspace' : 'Create clinic account'}{' '}
             <span aria-hidden="true">↗</span>
@@ -449,14 +442,16 @@ export default function Home() {
                   type="button"
                   onClick={() => setSelectedTier(tier)}
                   style={{
-                    padding: '8px 12px',
+                    padding: '8px 14px',
+                    borderRadius: '30px',
                     border: '1px solid ' + (selectedTier === tier ? 'var(--ink)' : 'var(--line)'),
                     background: selectedTier === tier ? 'var(--ink)' : 'transparent',
                     color: selectedTier === tier ? 'var(--bone)' : 'var(--ink)',
                     fontFamily: 'var(--mono)',
                     fontSize: '10px',
+                    fontWeight: 600,
                     textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
+                    letterSpacing: '0.08em',
                     cursor: 'pointer',
                   }}
                 >
@@ -529,28 +524,33 @@ export default function Home() {
 
         <form
           onSubmit={handleQuickAiSubmit}
+          className="ed-card"
           style={{
             display: 'flex',
             flexDirection: 'column',
             gap: '24px',
-            border: '1px solid var(--line)',
             padding: 'clamp(24px, 4vw, 44px)',
-            background: 'var(--paper)',
           }}
         >
           <div
             style={{
               display: 'flex',
               justifyContent: 'space-between',
-              paddingBottom: '16px',
-              borderBottom: '1px solid var(--ink)',
+              alignItems: 'center',
+              paddingBottom: '14px',
+              borderBottom: '1px solid var(--line-soft)',
               fontFamily: 'var(--mono)',
               fontSize: '10px',
+              fontWeight: 600,
               textTransform: 'uppercase',
-              letterSpacing: '0.08em',
+              letterSpacing: '0.14em',
+              color: 'var(--muted)',
             }}
           >
-            <span>Dental Q&amp;A</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--ink)' }}>
+              <span className="live-dot" aria-hidden="true" />
+              Dental Q&amp;A
+            </span>
             <span>Clinic Assistant</span>
           </div>
 

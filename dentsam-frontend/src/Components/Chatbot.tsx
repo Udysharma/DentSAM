@@ -402,16 +402,57 @@ export default function Chatbot() {
         onClick={() => setIsOpen(!isOpen)}
         aria-label={isOpen ? 'Close dental assistant chat' : 'Open dental assistant chat'}
       >
-        <span className="live-dot" style={{ marginRight: 0 }} aria-hidden="true" />
+        <span className="ed-chat-fab__emblem" aria-hidden="true">
+          {isOpen ? (
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <path
+                d="M4 4L12 12M12 4L4 12"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M6.8 6.8C6.8 4.6 8.5 3.6 10.1 4.2C11.1 4.6 12.9 4.6 13.9 4.2C15.5 3.6 17.2 4.6 17.2 6.8C17.2 9.8 15.9 12.0 15.3 14.9L14.5 19.3C14.3 20.3 13.0 20.4 12.7 19.3L12.0 15.4L11.3 19.3C11.0 20.4 9.7 20.3 9.5 19.3L8.7 14.9C8.1 12.0 6.8 9.8 6.8 6.8Z"
+                stroke="#ffffff"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M18.6 2.5L19.2 4.4L21.1 5.0L19.2 5.6L18.6 7.5L18.0 5.6L16.1 5.0L18.0 4.4Z"
+                fill="#7fb8ea"
+              />
+              <circle cx="10.8" cy="9.4" r="1.15" fill="#7fb8ea" />
+            </svg>
+          )}
+        </span>
         <span>{isOpen ? 'Close' : 'Ask Chat'}</span>
       </button>
 
       {isOpen && (
         <div className="ed-chat-window" role="dialog" aria-label="DentSAM Clinical Assistant">
           <div className="ed-chat-head">
-            <div>
-              <div className="ed-chat-head-title">DentSAM Assistant</div>
-              <div className="ed-chat-head-sub">{loading ? 'Generating response…' : 'Groq Clinical Q&A'}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span className="ed-chat-head__emblem" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M6.8 6.8C6.8 4.6 8.5 3.6 10.1 4.2C11.1 4.6 12.9 4.6 13.9 4.2C15.5 3.6 17.2 4.6 17.2 6.8C17.2 9.8 15.9 12.0 15.3 14.9L14.5 19.3C14.3 20.3 13.0 20.4 12.7 19.3L12.0 15.4L11.3 19.3C11.0 20.4 9.7 20.3 9.5 19.3L8.7 14.9C8.1 12.0 6.8 9.8 6.8 6.8Z"
+                    stroke="currentColor"
+                    strokeWidth="1.65"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M18.6 2.5L19.2 4.4L21.1 5.0L19.2 5.6L18.6 7.5L18.0 5.6L16.1 5.0L18.0 4.4Z"
+                    fill="#7fb8ea"
+                  />
+                </svg>
+              </span>
+              <div>
+                <div className="ed-chat-head-title">DentSAM Assistant</div>
+                <div className="ed-chat-head-sub">{loading ? 'Generating response…' : 'Groq Clinical Q&A'}</div>
+              </div>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               <button

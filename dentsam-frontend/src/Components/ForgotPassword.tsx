@@ -93,17 +93,12 @@ function ForgotPassword() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        paddingTop: 'calc(var(--header-height) + 32px)',
+        paddingBottom: '48px',
       }}
     >
-      <div
-        style={{
-          width: 'min(520px, calc(100vw - 32px))',
-          border: '1px solid var(--ink)',
-          background: 'var(--bone)',
-          padding: 'clamp(28px, 5vw, 48px)',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+      <div className="ed-card auth-glass-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
           <p className="section-number" style={{ margin: 0 }}>
             Recovery / Step 0{stepIndex} of 03
           </p>
@@ -114,7 +109,8 @@ function ForgotPassword() {
                 style={{
                   width: n === stepIndex ? '24px' : '8px',
                   height: '4px',
-                  background: n <= stepIndex ? 'var(--red)' : 'var(--line)',
+                  borderRadius: '99px',
+                  background: n <= stepIndex ? 'var(--ice)' : 'var(--line)',
                   transition: 'width 200ms ease',
                 }}
               />
@@ -122,17 +118,7 @@ function ForgotPassword() {
           </div>
         </div>
 
-        <h1
-          style={{
-            margin: '0 0 12px',
-            fontSize: 'clamp(36px, 5vw, 54px)',
-            fontWeight: 560,
-            letterSpacing: '-0.06em',
-            lineHeight: 0.9,
-          }}
-        >
-          Reset Password.
-        </h1>
+        <h1 className="auth-glass-card__title">Reset Password.</h1>
         <p style={{ margin: '0 0 28px', color: 'var(--ink-soft)', fontSize: '15px' }}>
           {step === 'email' && 'Enter your registered clinic email to receive a 6-digit recovery code.'}
           {step === 'otp' && `Enter the 6-digit code sent to ${email}.`}

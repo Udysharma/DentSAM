@@ -93,6 +93,7 @@ function Feedback() {
                       style={{
                         width: '52px',
                         height: '52px',
+                        borderRadius: '14px',
                         border: '1px solid ' + (active ? 'var(--ink)' : 'var(--line)'),
                         background: active ? 'var(--ink)' : 'transparent',
                         color: active ? 'var(--bone)' : 'var(--muted)',

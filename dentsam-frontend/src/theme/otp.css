@@ -1,0 +1,320 @@
+/* Animated OTP card — Glass Studio theme */
+.otp-card {
+  --otp-accent: var(--ice, #7fb8ea);
+  --otp-ok: #34d399;
+  position: relative;
+  width: min(480px, calc(100vw - 32px));
+  padding: clamp(28px, 5vw, 44px);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.38));
+  border-radius: 28px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur, 24px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 24px));
+  color: var(--ink);
+  text-align: center;
+  overflow: hidden;
+  transition: border-color 0.6s ease, box-shadow 0.6s ease;
+}
+:root:not([data-theme='dark']) .otp-card {
+  --otp-accent: var(--ice-strong, #3a86c8);
+}
+.otp-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(52, 211, 153, 0.22), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.otp-card.is-success {
+  border-color: rgba(52, 211, 153, 0.7);
+  box-shadow: var(--glass-shadow), 0 0 60px rgba(52, 211, 153, 0.18);
+}
+.otp-card.is-success::before {
+  opacity: 1;
+}
+.otp-card.is-error {
+  border-color: rgba(248, 113, 113, 0.7);
+}
+
+.otp-badge {
+  display: inline-flex;
+  width: 46px;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--otp-accent) 55%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--otp-accent) 16%, transparent);
+  color: var(--otp-accent);
+  transition: all 0.5s ease;
+}
+.otp-card.is-success .otp-badge {
+  color: var(--otp-ok);
+  border-color: rgba(52, 211, 153, 0.6);
+  background: rgba(52, 211, 153, 0.16);
+}
+:root:not([data-theme='dark']) .otp-card.is-success .otp-badge {
+  color: #059669;
+  border-color: rgba(5, 150, 105, 0.5);
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.otp-title {
+  margin: 18px 0 8px;
+  font-family: var(--serif);
+  font-size: clamp(2.1rem, 6vw, 3rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.otp-title em {
+  font-style: normal;
+  color: var(--otp-accent);
+  transition: color 0.5s ease;
+}
+.otp-card.is-success .otp-title em {
+  color: var(--otp-ok);
+}
+:root:not([data-theme='dark']) .otp-card.is-success .otp-title em {
+  color: #059669;
+}
+.otp-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.otp-sub strong {
+  color: var(--ink-soft);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+/* ---- stage ---- */
+.otp-stage {
+  position: relative;
+  display: flex;
+  height: 230px;
+  align-items: center;
+  justify-content: center;
+}
+.otp-row {
+  display: flex;
+  gap: clamp(6px, 2vw, 10px);
+}
+.otp-box {
+  position: relative;
+  width: clamp(38px, 11.5vw, 54px);
+  height: clamp(48px, 14vw, 64px);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.35));
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  will-change: transform;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+:root:not([data-theme='dark']) .otp-box {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(28, 46, 61, 0.22);
+}
+.otp-box input {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  caret-color: var(--otp-accent);
+  text-align: center;
+  font: 700 clamp(18px, 5vw, 24px) / 1 var(--sans);
+}
+.otp-box input:disabled {
+  opacity: 1;
+  -webkit-text-fill-color: var(--ink);
+  cursor: default;
+}
+.otp-box.is-filled {
+  border-color: color-mix(in srgb, var(--otp-accent) 65%, transparent);
+  animation: otp-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.otp-box:focus-within {
+  border-color: var(--otp-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--otp-accent) 22%, transparent),
+    0 0 24px color-mix(in srgb, var(--otp-accent) 40%, transparent);
+}
+@keyframes otp-pop {
+  0% {
+    transform: scale(0.84);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.otp-card.is-verifying .otp-box {
+  border-color: var(--otp-accent);
+  animation: otp-glow 1s ease-in-out infinite;
+}
+@keyframes otp-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 6px color-mix(in srgb, var(--otp-accent) 35%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 22px color-mix(in srgb, var(--otp-accent) 85%, transparent);
+  }
+}
+.otp-card.is-error .otp-box {
+  border-color: rgba(248, 113, 113, 0.8);
+}
+
+.otp-ring,
+.otp-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  pointer-events: none;
+  opacity: 0;
+}
+.otp-ring {
+  width: 190px;
+  height: 190px;
+  margin: -95px 0 0 -95px;
+  border: 2px solid var(--otp-ok);
+  border-radius: 50%;
+  box-shadow: 0 0 40px rgba(52, 211, 153, 0.5), inset 0 0 30px rgba(52, 211, 153, 0.25);
+}
+.otp-core {
+  display: flex;
+  width: 68px;
+  height: 68px;
+  margin: -34px 0 0 -34px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--otp-ok);
+  border-radius: 18px;
+  background: rgba(6, 20, 14, 0.55);
+  color: var(--otp-ok);
+  box-shadow: 0 0 28px rgba(52, 211, 153, 0.45);
+}
+:root:not([data-theme='dark']) .otp-core {
+  background: rgba(236, 253, 245, 0.92);
+  color: #059669;
+  border-color: #10b981;
+}
+
+.otp-error {
+  min-height: 20px;
+  margin: 0 0 6px;
+  color: #fca5a5;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+:root:not([data-theme='dark']) .otp-error {
+  color: #dc2626;
+}
+.otp-error.is-visible {
+  opacity: 1;
+}
+
+.otp-resend {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.otp-resend b,
+.otp-resend button {
+  color: var(--otp-accent);
+  font-weight: 700;
+}
+.otp-resend button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.otp-resend button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.otp-btn {
+  display: flex;
+  width: 100%;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 40px;
+  background: #ffffff;
+  color: #1c2e3d;
+  font: 700 12px/1 var(--sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.4s ease, color 0.4s ease, opacity 0.3s ease, transform 0.2s ease;
+}
+:root:not([data-theme='dark']) .otp-btn {
+  background: #1c2e3d;
+  color: #ffffff;
+}
+.otp-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: var(--otp-accent);
+}
+:root:not([data-theme='dark']) .otp-btn:hover:not(:disabled) {
+  color: #ffffff;
+}
+.otp-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.otp-card.is-verifying .otp-btn {
+  opacity: 1;
+  background: color-mix(in srgb, var(--otp-accent) 85%, #000);
+  color: #07121c;
+}
+:root:not([data-theme='dark']) .otp-card.is-verifying .otp-btn {
+  background: var(--otp-accent);
+  color: #ffffff;
+}
+.otp-card.is-success .otp-btn {
+  opacity: 1;
+  background: linear-gradient(135deg, #10b981, #34d399);
+  color: #04251a;
+}
+.otp-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(7, 18, 28, 0.25);
+  border-top-color: #07121c;
+  border-radius: 50%;
+  animation: otp-spin 0.8s linear infinite;
+}
+:root:not([data-theme='dark']) .otp-card.is-verifying .otp-spinner {
+  border-color: rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+}
+@keyframes otp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .otp-box.is-filled,
+  .otp-card.is-verifying .otp-box,
+  .otp-spinner {
+    animation: none;
+  }
+}

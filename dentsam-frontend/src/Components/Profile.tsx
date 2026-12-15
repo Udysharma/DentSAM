@@ -135,15 +135,7 @@ export default function Profile() {
       <div className="ed-shell" style={{ padding: '48px 0 96px' }}>
         <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '48px' }}>
           {/* 01 / Personal Details */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(220px, 0.7fr) 1.3fr',
-              gap: '40px',
-              paddingBottom: '48px',
-              borderBottom: '1px solid var(--line)',
-            }}
-          >
+          <div className="ed-card profile-card-grid">
             <div>
               <p className="section-number">01 / Personal identity</p>
               <h2 style={{ margin: 0, fontSize: '32px', letterSpacing: '-0.04em' }}>Clinician Info</h2>
@@ -190,15 +182,7 @@ export default function Profile() {
           </div>
 
           {/* 02 / Practice Info */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(220px, 0.7fr) 1.3fr',
-              gap: '40px',
-              paddingBottom: '48px',
-              borderBottom: '1px solid var(--line)',
-            }}
-          >
+          <div className="ed-card profile-card-grid">
             <div>
               <p className="section-number">02 / Practice details</p>
               <h2 style={{ margin: 0, fontSize: '32px', letterSpacing: '-0.04em' }}>Clinic &amp; License</h2>
@@ -255,13 +239,7 @@ export default function Profile() {
           </div>
 
           {/* 03 / Security */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(220px, 0.7fr) 1.3fr',
-              gap: '40px',
-            }}
-          >
+          <div className="ed-card profile-card-grid">
             <div>
               <p className="section-number">03 / Security</p>
               <h2 style={{ margin: 0, fontSize: '32px', letterSpacing: '-0.04em' }}>Credentials</h2>

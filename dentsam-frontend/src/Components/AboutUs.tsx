@@ -14,12 +14,16 @@ const TEAM = [
 const TECH_STACK = [
   'React 18',
   'TypeScript',
+  'Vite',
   'Node.js 20',
+  'Express',
   'MongoDB Atlas',
   'YOLO11',
   'MobileSAM',
   'FastAPI',
   'Cloudinary',
+  'Docker',
+  'Kubernetes',
 ];
 
 const METRICS = [
@@ -107,9 +111,60 @@ export default function AboutUs() {
 
       {/* ── MODULAR DESIGN CHAPTERS ── */}
       <article className="build-chapter">
-        <div>
-          <p className="section-number">02 / Engineering notes</p>
-          <h2>Built to stay maintainable.</h2>
+        <div className="eng-left-col">
+          <div>
+            <p className="section-number">02 / Engineering notes</p>
+            <h2>Built to stay maintainable.</h2>
+            <p className="eng-left-lead">
+              Each runtime scales independently behind clean REST contracts, isolated containers,
+              and Kubernetes manifests.
+            </p>
+          </div>
+
+          <div className="ed-card eng-topology-card">
+            <div className="eng-topology-card__head">
+              <span>SERVICE TOPOLOGY</span>
+              <span className="eng-status-pill">
+                <i aria-hidden="true" /> 3 CONTAINERS
+              </span>
+            </div>
+
+            <div className="eng-node-list">
+              <div className="eng-node-row">
+                <div>
+                  <strong>Frontend Studio</strong>
+                  <span>React 18 · Vite + Canvas</span>
+                </div>
+                <code>:4000</code>
+              </div>
+              <div className="eng-node-row">
+                <div>
+                  <strong>Core API &amp; Auth</strong>
+                  <span>Node 20 · Express + MongoDB</span>
+                </div>
+                <code>:4001</code>
+              </div>
+              <div className="eng-node-row">
+                <div>
+                  <strong>AI Inference Pod</strong>
+                  <span>FastAPI · YOLO11 + MobileSAM</span>
+                </div>
+                <code>:4002</code>
+              </div>
+              <div className="eng-node-row">
+                <div>
+                  <strong>Orchestration</strong>
+                  <span>Docker Compose · Kubernetes k8s/</span>
+                </div>
+                <code>YAML</code>
+              </div>
+            </div>
+
+            <div className="eng-topology-card__foot">
+              <span>Independent model weight upgrades</span>
+              <span>Zero-downtime rollout ready</span>
+            </div>
+          </div>
         </div>
         <div>
           <p>
