@@ -4,7 +4,8 @@
   --otp-ok: #34d399;
   position: relative;
   width: min(480px, calc(100vw - 32px));
-  padding: clamp(28px, 5vw, 44px);
+  margin: auto 0;
+  padding: clamp(24px, 4.2vw, 38px);
   border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.38));
   border-radius: 28px;
   background: var(--glass-bg);
@@ -37,6 +38,21 @@
 }
 .otp-card.is-error {
   border-color: rgba(248, 113, 113, 0.7);
+}
+
+.otp-head-slot {
+  margin-bottom: 18px;
+}
+
+.otp-foot-slot {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft, rgba(255, 255, 255, 0.16));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .otp-badge {
@@ -97,7 +113,7 @@
 .otp-stage {
   position: relative;
   display: flex;
-  height: 230px;
+  height: 222px;
   align-items: center;
   justify-content: center;
 }

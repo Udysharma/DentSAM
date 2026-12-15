@@ -21,6 +21,34 @@ interface DoctorRegisterProps {
   setEmail: (email: string) => void;
 }
 
+const ASC_SEQ = '01234567890123456789';
+const DESC_SEQ = '98765432109876543210';
+
+function normalizeIndianDigits(raw: string): string {
+  let d = raw.replace(/\D/g, '');
+  if (d.length > 10 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return d.slice(0, 10);
+}
+
+function validateIndianPhone(val?: string): string | true {
+  if (!val) return true;
+  const digits = val.replace(/\D/g, '');
+  if (!digits) return true;
+  if (digits.length !== 10) return 'Enter 10 digits after +91';
+  if (!/^[6-9]/.test(digits)) return 'Must start with 6, 7, 8, or 9';
+  if (/(.)\1{6,}/.test(digits) || new Set(digits).size <= 2) {
+    return 'Enter a genuine number (too many repeated digits)';
+  }
+  for (let i = 0; i <= digits.length - 7; i++) {
+    const chunk = digits.slice(i, i + 7);
+    if (ASC_SEQ.includes(chunk) || DESC_SEQ.includes(chunk)) {
+      return 'Sequential numbers (e.g. 9876543210) are not allowed';
+    }
+  }
+  return true;
+}
+
 function DoctorRegister({ setEmail }: DoctorRegisterProps) {
   const baseURL = apiUrl('/api/auth/signup');
   const [loading, setLoading] = useState(false);
@@ -29,6 +57,7 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
     watch,
   } = useForm<FormData>({ mode: 'onChange' });
@@ -62,11 +91,19 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
 
   const pwdVal = watchedFields.password || '';
   const pwdStrength = getPasswordStrength(pwdVal);
+  const phoneDigits = (watchedFields.clinicPhone || '').replace(/\D/g, '');
+  const isPhoneValid = phoneDigits.length === 10 && validateIndianPhone(phoneDigits) === true;
 
   async function onSubmit(data: FormData) {
     setLoading(true);
+    const cleanPhone = (data.clinicPhone || '').replace(/\D/g, '');
+    const payload = {
+      ...data,
+      clinicPhone: cleanPhone ? `+91 ${cleanPhone}` : undefined,
+      clinicAddress: data.clinicAddress?.trim() || undefined,
+    };
     try {
-      await axios.post(baseURL, data);
+      await axios.post(baseURL, payload);
       setLoading(false);
       setEmail(data.email);
       navigate('/MailVerification', { replace: true });
@@ -144,6 +181,51 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
         }
         .pwd-bar.active { background: var(--ink); }
         .pwd-bar.strong { background: var(--green); }
+        .reg-phone-wrap {
+          display: flex;
+          align-items: center;
+          border-radius: 14px;
+          background: rgba(255, 255, 255, 0.08);
+          border: 1px solid var(--glass-border);
+          backdrop-filter: blur(10px);
+          transition: border-color 180ms ease, box-shadow 180ms ease;
+          overflow: hidden;
+        }
+        :root:not([data-theme='dark']) .reg-phone-wrap {
+          background: rgba(255, 255, 255, 0.65);
+          border-color: var(--line);
+        }
+        .reg-phone-wrap:focus-within {
+          border-color: var(--ice);
+          box-shadow: 0 0 0 3px rgba(127, 184, 234, 0.18);
+        }
+        .reg-phone-wrap.error {
+          border-color: rgba(248, 113, 113, 0.85);
+        }
+        .reg-phone-prefix {
+          flex-shrink: 0;
+          padding: 12px 12px 12px 14px;
+          border-right: 1px solid var(--line-soft);
+          font-family: var(--mono);
+          font-size: 13px;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          color: var(--ice);
+          user-select: none;
+        }
+        :root:not([data-theme='dark']) .reg-phone-prefix {
+          color: var(--ice-strong);
+        }
+        .reg-phone-input {
+          flex: 1;
+          min-width: 0;
+          border: 0 !important;
+          border-radius: 0 !important;
+          background: transparent !important;
+          box-shadow: none !important;
+          backdrop-filter: none !important;
+          padding: 12px 14px !important;
+        }
         @media (max-width: 960px) {
           .reg-shell { grid-template-columns: 1fr; }
           .reg-aside { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -323,15 +405,35 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
               <div>
                 <label className="ed-label" htmlFor="clinicPhone">
                   <span>Clinic Phone</span>
-                  <small style={{ color: 'var(--muted)' }}>Optional</small>
+                  <small style={{ color: isPhoneValid ? 'var(--green)' : 'var(--muted)' }}>
+                    {isPhoneValid ? 'Valid +91' : 'Optional'}
+                  </small>
                 </label>
-                <input
-                  id="clinicPhone"
-                  type="tel"
-                  className="ed-input"
-                  placeholder="+91 98765 43210"
-                  {...register('clinicPhone')}
-                />
+                <div className={`reg-phone-wrap${errors.clinicPhone ? ' error' : ''}`}>
+                  <span className="reg-phone-prefix" aria-hidden="true">+91</span>
+                  <input
+                    id="clinicPhone"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={16}
+                    autoComplete="tel-national"
+                    className={`ed-input reg-phone-input${errors.clinicPhone ? ' error' : ''}`}
+                    placeholder="9876543210"
+                    {...register('clinicPhone', {
+                      validate: validateIndianPhone,
+                      onChange: (e) => {
+                        const clean = normalizeIndianDigits(e.target.value);
+                        if (clean !== e.target.value) {
+                          e.target.value = clean;
+                          setValue('clinicPhone', clean, { shouldValidate: true });
+                        }
+                      },
+                    })}
+                  />
+                </div>
+                {errors.clinicPhone && (
+                  <span className="ed-error">{errors.clinicPhone.message}</span>
+                )}
               </div>
 
               <div>

@@ -102,6 +102,9 @@ export const signUp = asyncHandler(async (req: Request, res: Response) => {
 
     const createdDentist: IDentist = await Dentist.create({
         ...newDentist,
+        ...(newDentist.clinicPhone
+            ? { clinicPhone: `+91 ${String(newDentist.clinicPhone).replace(/\D/g, '').slice(-10)}` }
+            : { clinicPhone: undefined }),
         userName,
         password: hashedPassword,
         isVerified: false,
@@ -322,6 +325,72 @@ export const requestPasswordReset = asyncHandler(async (req: Request, res: Respo
     });
 });
 
+async function verifyResetOtpRecord(
+    email: string,
+    otp: string,
+    res: Response
+): Promise<IDentist | null> {
+    const cleanEmail = String(email).trim().toLowerCase();
+    const foundDentist: IDentist | null = await Dentist.findOne({
+        email: { $regex: new RegExp(`^${cleanEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, 'i') }
+    });
+
+    if (!foundDentist) {
+        res.status(404).json({ message: 'Email not found!' });
+        return null;
+    }
+
+    if (!foundDentist.OTP || !foundDentist.OTPCreationTime) {
+        res.status(400).json({
+            message: 'OTP not found. Please request a new password reset.'
+        });
+        return null;
+    }
+
+    // ── Lockout check (same throttle applies to password-reset OTPs) ──
+    if (await checkOtpLockout(foundDentist, res)) return null;
+
+    const isOtpValid = await bcrypt.compare(String(otp), foundDentist.OTP);
+    if (!isOtpValid) {
+        await handleFailedOtpAttempt(foundDentist, res);
+        return null;
+    }
+
+    const isExpired =
+        Date.now() >
+        new Date(foundDentist.OTPCreationTime).getTime() + OTP_EXPIRY_TIME;
+
+    if (isExpired) {
+        res.status(401).json({ message: 'OTP expired! Please request a new one.' });
+        return null;
+    }
+
+    return foundDentist;
+}
+
+// ================= VERIFY RESET OTP =================
+export const verifyResetOTP = asyncHandler(async (req: Request, res: Response) => {
+    const { email, OTP } = req.body;
+
+    if (!email || !OTP) {
+        res.status(400).json({ message: 'Email and OTP are required.' });
+        return;
+    }
+
+    const foundDentist = await verifyResetOtpRecord(email, OTP, res);
+    if (!foundDentist) return;
+
+    if (foundDentist.otpAttempts || foundDentist.otpLockoutUntil) {
+        foundDentist.otpAttempts = 0;
+        foundDentist.otpLockoutUntil = undefined;
+        await foundDentist.save();
+    }
+
+    res.status(200).json({
+        message: 'OTP verified successfully.'
+    });
+});
+
 // ================= RESET PASSWORD =================
 export const resetPassword = asyncHandler(async (req: Request, res: Response) => {
     const { email, OTP, newPassword } = req.body;
@@ -336,36 +405,8 @@ export const resetPassword = asyncHandler(async (req: Request, res: Response) =>
         return;
     }
 
-    const foundDentist: IDentist | null = await Dentist.findOne({ email });
-    if (!foundDentist) {
-        res.status(404).json({ message: 'Email not found!' });
-        return;
-    }
-
-    if (!foundDentist.OTP || !foundDentist.OTPCreationTime) {
-        res.status(400).json({
-            message: 'OTP not found. Please request a new password reset.'
-        });
-        return;
-    }
-
-    // ── Lockout check (same throttle applies to password-reset OTPs) ──
-    if (await checkOtpLockout(foundDentist, res)) return;
-
-    const isOtpValid = await bcrypt.compare(OTP, foundDentist.OTP);
-    if (!isOtpValid) {
-        await handleFailedOtpAttempt(foundDentist, res);
-        return;
-    }
-
-    const isExpired =
-        Date.now() >
-        new Date(foundDentist.OTPCreationTime).getTime() + OTP_EXPIRY_TIME;
-
-    if (isExpired) {
-        res.status(401).json({ message: 'OTP expired! Please request a new one.' });
-        return;
-    }
+    const foundDentist = await verifyResetOtpRecord(email, OTP, res);
+    if (!foundDentist) return;
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     foundDentist.password = hashedPassword;

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { apiUrl } from '../config/api';
+import OtpVerifyCard from '../theme/OtpVerifyCard';
 
 type Step = 'email' | 'otp' | 'password';
 
@@ -37,14 +38,30 @@ function ForgotPassword() {
     }
   };
 
-  const handleVerifyOTP = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (otp.length !== 6) {
-      toast.error('Please enter the 6-digit OTP.');
-      return;
-    }
+  const handleVerifyOTP = useCallback(
+    async (code: string) => {
+      try {
+        await axios.post(apiUrl('/api/auth/verify-reset-otp'), {
+          email,
+          OTP: code,
+        });
+        setOtp(code);
+        toast.success('OTP verified.');
+      } catch (err: unknown) {
+        const msg =
+          axios.isAxiosError(err) && err.response?.data?.message
+            ? String(err.response.data.message)
+            : 'Invalid or expired OTP.';
+        toast.error(msg);
+        throw new Error(msg);
+      }
+    },
+    [email]
+  );
+
+  const handleOtpVerified = useCallback(() => {
     setStep('password');
-  };
+  }, []);
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,181 +89,223 @@ function ForgotPassword() {
     }
   };
 
-  const handleResendOTP = async () => {
+  const handleResendOTP = useCallback(async () => {
     setLoading(true);
     try {
       await axios.post(apiUrl('/api/auth/forgot-password'), { email });
       toast.success('New OTP sent to your email.');
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Failed to resend OTP.');
+    } catch (err: unknown) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? String(err.response.data.message)
+          : 'Failed to resend OTP.';
+      toast.error(msg);
+      throw new Error(msg);
     } finally {
       setLoading(false);
     }
-  };
+  }, [email]);
 
   const stepIndex = step === 'email' ? 1 : step === 'otp' ? 2 : 3;
+
+  const stepHeader = (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <p className="section-number" style={{ margin: 0 }}>
+        Recovery / Step 0{stepIndex} of 03
+      </p>
+      <div style={{ display: 'flex', gap: '6px' }}>
+        {[1, 2, 3].map((n) => (
+          <span
+            key={n}
+            style={{
+              width: n === stepIndex ? '24px' : '8px',
+              height: '4px',
+              borderRadius: '99px',
+              background: n <= stepIndex ? 'var(--ice)' : 'var(--line)',
+              transition: 'width 200ms ease',
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <div
       className="ed-page"
       style={{
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
-        justifyContent: 'center',
-        paddingTop: 'calc(var(--header-height) + 32px)',
+        paddingTop: 'clamp(104px, 12vh, 132px)',
         paddingBottom: '48px',
       }}
     >
-      <div className="ed-card auth-glass-card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-          <p className="section-number" style={{ margin: 0 }}>
-            Recovery / Step 0{stepIndex} of 03
-          </p>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            {[1, 2, 3].map((n) => (
-              <span
-                key={n}
+      {step === 'otp' ? (
+        <OtpVerifyCard
+          target={email}
+          onVerify={handleVerifyOTP}
+          onVerified={handleOtpVerified}
+          onResend={handleResendOTP}
+          titlePrefix="Verify"
+          titleAccent="Code"
+          successTitlePrefix="Code"
+          successTitleAccent="Confirmed"
+          successSubtitle="Code accepted. Set your new password…"
+          submitLabel="Verify & Continue"
+          verifyingLabel="Checking Code…"
+          successLabel="Code Confirmed"
+          headerSlot={stepHeader}
+          footerSlot={
+            <>
+              <button
+                type="button"
+                onClick={() => setStep('email')}
                 style={{
-                  width: n === stepIndex ? '24px' : '8px',
-                  height: '4px',
-                  borderRadius: '99px',
-                  background: n <= stepIndex ? 'var(--ice)' : 'var(--line)',
-                  transition: 'width 200ms ease',
+                  background: 'none',
+                  border: 0,
+                  padding: 0,
+                  cursor: 'pointer',
+                  color: 'var(--muted)',
+                  fontFamily: 'var(--mono)',
+                  fontSize: '10px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
                 }}
-              />
-            ))}
+              >
+                ← Change Email
+              </button>
+              <Link
+                to="/Login"
+                style={{ fontFamily: 'var(--mono)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}
+              >
+                Back to Sign In
+              </Link>
+            </>
+          }
+        />
+      ) : (
+        <div className="ed-card auth-glass-card" style={{ margin: 'auto 0' }}>
+          <div style={{ marginBottom: '18px' }}>{stepHeader}</div>
+
+          <h1 className="auth-glass-card__title">Reset Password.</h1>
+          <p style={{ margin: '0 0 28px', color: 'var(--ink-soft)', fontSize: '15px' }}>
+            {step === 'email' && 'Enter your registered clinic email to receive a 6-digit recovery code.'}
+            {step === 'password' && 'Set a new password for your clinician account.'}
+          </p>
+
+          {step === 'email' && (
+            <form onSubmit={handleRequestOTP} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              <div>
+                <label className="ed-label" htmlFor="fp-email">Email Address</label>
+                <input
+                  id="fp-email"
+                  type="email"
+                  className="ed-input"
+                  placeholder="doctor@clinic.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <button type="submit" className="ed-btn" disabled={loading} style={{ width: '100%' }}>
+                <span>{loading ? 'Sending OTP…' : 'Send Recovery Code'}</span>
+                <span aria-hidden="true">↗</span>
+              </button>
+            </form>
+          )}
+
+          {step === 'password' && (
+            <form onSubmit={handleResetPassword} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+              <div>
+                <label className="ed-label" htmlFor="fp-new-pwd">
+                  <span>New Password</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    style={{
+                      background: 'none',
+                      border: 0,
+                      padding: 0,
+                      cursor: 'pointer',
+                      fontFamily: 'var(--mono)',
+                      fontSize: '10px',
+                      textTransform: 'uppercase',
+                      color: 'var(--muted)',
+                    }}
+                  >
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </label>
+                <input
+                  id="fp-new-pwd"
+                  type={showPassword ? 'text' : 'password'}
+                  className="ed-input"
+                  placeholder="Minimum 6 characters"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label className="ed-label" htmlFor="fp-confirm-pwd">Confirm Password</label>
+                <input
+                  id="fp-confirm-pwd"
+                  type={showPassword ? 'text' : 'password'}
+                  className="ed-input"
+                  placeholder="Re-enter new password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                />
+              </div>
+              <button type="submit" className="ed-btn" disabled={loading} style={{ width: '100%' }}>
+                <span>{loading ? 'Resetting…' : 'Update Password'}</span>
+                <span aria-hidden="true">↗</span>
+              </button>
+            </form>
+          )}
+
+          <div
+            style={{
+              marginTop: '24px',
+              paddingTop: '18px',
+              borderTop: '1px solid var(--line)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '12px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <Link
+              to="/Login"
+              style={{ fontFamily: 'var(--mono)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}
+            >
+              ← Back to Sign In
+            </Link>
+            {step === 'password' && (
+              <button
+                type="button"
+                onClick={() => setStep('otp')}
+                style={{
+                  background: 'none',
+                  border: 0,
+                  padding: 0,
+                  cursor: 'pointer',
+                  color: 'var(--muted)',
+                  fontFamily: 'var(--mono)',
+                  fontSize: '10px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                }}
+              >
+                Re-enter Code →
+              </button>
+            )}
           </div>
         </div>
-
-        <h1 className="auth-glass-card__title">Reset Password.</h1>
-        <p style={{ margin: '0 0 28px', color: 'var(--ink-soft)', fontSize: '15px' }}>
-          {step === 'email' && 'Enter your registered clinic email to receive a 6-digit recovery code.'}
-          {step === 'otp' && `Enter the 6-digit code sent to ${email}.`}
-          {step === 'password' && 'Set a new password for your clinician account.'}
-        </p>
-
-        {step === 'email' && (
-          <form onSubmit={handleRequestOTP} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            <div>
-              <label className="ed-label" htmlFor="fp-email">Email Address</label>
-              <input
-                id="fp-email"
-                type="email"
-                className="ed-input"
-                placeholder="doctor@clinic.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <button type="submit" className="ed-btn" disabled={loading} style={{ width: '100%' }}>
-              <span>{loading ? 'Sending OTP…' : 'Send Recovery Code'}</span>
-              <span aria-hidden="true">↗</span>
-            </button>
-          </form>
-        )}
-
-        {step === 'otp' && (
-          <form onSubmit={handleVerifyOTP} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            <div>
-              <label className="ed-label" htmlFor="fp-otp">6-Digit OTP</label>
-              <input
-                id="fp-otp"
-                type="text"
-                className="ed-input"
-                style={{ fontFamily: 'var(--mono)', fontSize: '24px', letterSpacing: '0.3em' }}
-                placeholder="000000"
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                required
-              />
-            </div>
-            <button type="submit" className="ed-btn" disabled={loading || otp.length !== 6} style={{ width: '100%' }}>
-              <span>Continue to Password</span>
-              <span aria-hidden="true">→</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleResendOTP}
-              disabled={loading}
-              style={{
-                background: 'none',
-                border: 0,
-                padding: 0,
-                cursor: 'pointer',
-                fontFamily: 'var(--mono)',
-                fontSize: '10px',
-                textTransform: 'uppercase',
-                textDecoration: 'underline',
-                alignSelf: 'flex-start',
-              }}
-            >
-              Resend OTP
-            </button>
-          </form>
-        )}
-
-        {step === 'password' && (
-          <form onSubmit={handleResetPassword} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-            <div>
-              <label className="ed-label" htmlFor="fp-new-pwd">
-                <span>New Password</span>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  style={{
-                    background: 'none',
-                    border: 0,
-                    padding: 0,
-                    cursor: 'pointer',
-                    fontFamily: 'var(--mono)',
-                    fontSize: '10px',
-                    textTransform: 'uppercase',
-                    color: 'var(--muted)',
-                  }}
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
-              </label>
-              <input
-                id="fp-new-pwd"
-                type={showPassword ? 'text' : 'password'}
-                className="ed-input"
-                placeholder="Minimum 6 characters"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <label className="ed-label" htmlFor="fp-confirm-pwd">Confirm Password</label>
-              <input
-                id="fp-confirm-pwd"
-                type={showPassword ? 'text' : 'password'}
-                className="ed-input"
-                placeholder="Re-enter new password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-              />
-            </div>
-            <button type="submit" className="ed-btn" disabled={loading} style={{ width: '100%' }}>
-              <span>{loading ? 'Resetting…' : 'Update Password'}</span>
-              <span aria-hidden="true">↗</span>
-            </button>
-          </form>
-        )}
-
-        <div style={{ marginTop: '24px', paddingTop: '18px', borderTop: '1px solid var(--line)' }}>
-          <Link
-            to="/Login"
-            style={{ fontFamily: 'var(--mono)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}
-          >
-            ← Back to Sign In
-          </Link>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

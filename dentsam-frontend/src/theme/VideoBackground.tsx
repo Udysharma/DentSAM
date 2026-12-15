@@ -35,7 +35,7 @@ export default function VideoBackground() {
   return (
     <div className="glass-video" aria-hidden="true">
       <video ref={videoRef} autoPlay loop muted playsInline preload="auto" poster="">
-        <source src="/hero.mp4" type="video/mp4" />
+        <source src="/hero.mp4?v=4x" type="video/mp4" />
       </video>
       <div className="glass-video__shade" />
     </div>

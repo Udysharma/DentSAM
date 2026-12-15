@@ -23,7 +23,7 @@ export default function Preloader() {
   return (
     <div className={`preloader${leaving ? ' is-leaving' : ''}`} role="status" aria-label="Loading DentSAM">
       <video autoPlay loop muted playsInline>
-        <source src="/loader.mp4" type="video/mp4" />
+        <source src="/loader.mp4?v=4x" type="video/mp4" />
       </video>
       <div className="preloader__shade" />
       <div className="preloader__copy">

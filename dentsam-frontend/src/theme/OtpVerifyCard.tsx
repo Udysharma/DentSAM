@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ClipboardEvent, FormEvent, KeyboardEvent } from 'react';
+import type { ClipboardEvent, FormEvent, KeyboardEvent, ReactNode } from 'react';
 import gsap from 'gsap';
 import './otp.css';
 
@@ -17,6 +17,16 @@ interface Props {
   /** Called when the user asks for a new code. */
   onResend: () => Promise<void>;
   cooldownSeconds?: number;
+  titlePrefix?: string;
+  titleAccent?: string;
+  successTitlePrefix?: string;
+  successTitleAccent?: string;
+  successSubtitle?: string;
+  submitLabel?: string;
+  verifyingLabel?: string;
+  successLabel?: string;
+  headerSlot?: ReactNode;
+  footerSlot?: ReactNode;
 }
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -45,6 +55,16 @@ export default function OtpVerifyCard({
   onVerified,
   onResend,
   cooldownSeconds = 60,
+  titlePrefix = 'Verify',
+  titleAccent = 'Email',
+  successTitlePrefix = 'Verified',
+  successTitleAccent = 'Successfully',
+  successSubtitle = 'Email confirmed. Opening your workspace…',
+  submitLabel = 'Verify & Proceed',
+  verifyingLabel = 'Verifying Code…',
+  successLabel = 'Verified & Secured',
+  headerSlot,
+  footerSlot,
 }: Props) {
   const [digits, setDigits] = useState<string[]>(() => Array(length).fill(''));
   const [phase, setPhase] = useState<Phase>('idle');
@@ -284,6 +304,8 @@ export default function OtpVerifyCard({
       }}
       aria-live="polite"
     >
+      {headerSlot && <div className="otp-head-slot">{headerSlot}</div>}
+
       <div className="otp-badge" aria-hidden="true">
         {isSuccess ? <ShieldIcon /> : <KeyIcon />}
       </div>
@@ -291,17 +313,17 @@ export default function OtpVerifyCard({
       <h1 className="otp-title">
         {isSuccess ? (
           <>
-            Verified <em>Successfully</em>
+            {successTitlePrefix} <em>{successTitleAccent}</em>
           </>
         ) : (
           <>
-            Verify <em>Email</em>
+            {titlePrefix} <em>{titleAccent}</em>
           </>
         )}
       </h1>
       <p className="otp-sub">
         {isSuccess ? (
-          'Email confirmed. Opening your workspace…'
+          successSubtitle
         ) : (
           <>
             Enter the {length}-digit code sent to <strong>{target}</strong>
@@ -363,18 +385,20 @@ export default function OtpVerifyCard({
       <button type="submit" className="otp-btn" disabled={!isSuccess && (!filled || phase !== 'idle')}>
         {isSuccess ? (
           <>
-            <ShieldIcon /> Verified &amp; Secured
+            <ShieldIcon /> {successLabel}
           </>
         ) : isVerifying ? (
           <>
-            <span className="otp-spinner" aria-hidden="true" /> Verifying Code…
+            <span className="otp-spinner" aria-hidden="true" /> {verifyingLabel}
           </>
         ) : (
           <>
-            Verify &amp; Proceed <span aria-hidden="true">→</span>
+            {submitLabel} <span aria-hidden="true">→</span>
           </>
         )}
       </button>
+
+      {footerSlot && <div className="otp-foot-slot">{footerSlot}</div>}
     </form>
   );
 }

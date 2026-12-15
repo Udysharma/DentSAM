@@ -7,6 +7,7 @@ import {
     verifyAccount, 
     generateNewOTP,
     requestPasswordReset,
+    verifyResetOTP,
     resetPassword,
     googleAuthCallback,
     refreshAccessToken,
@@ -21,6 +22,7 @@ router.post('/signin', signIn);
 router.post('/verify', verifyAccount);
 router.post('/generateNewOTP', generateNewOTP);
 router.post('/forgot-password', requestPasswordReset);
+router.post('/verify-reset-otp', verifyResetOTP);
 router.post('/reset-password', resetPassword);
 
 // Token management — outside the strict auth limiter:
