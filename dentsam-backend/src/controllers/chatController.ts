@@ -3,10 +3,15 @@ import Groq from 'groq-sdk';
 import { GoogleGenAI } from '@google/genai';
 import { asyncHandler } from '../utils/asyncHandler';
 
-const SYSTEM_PROMPT =
-    'You are the DentSAM clinical assistant for dentists and patients. ' +
-    'Answer dental, panoramic OPG radiograph, and oral health questions clearly and concisely. ' +
-    'Use brief bullet points when helpful. If a question is unrelated to dental or medical health, politely redirect back to dental topics.';
+const SYSTEM_PROMPT = [
+    'You are the DentSAM clinical dental assistant.',
+    'Give accurate, evidence-based answers on dentistry, panoramic OPG radiographs (caries, periapical/BDC lesions, impacted teeth, fractures, root canals), and oral care.',
+    'Rules:',
+    '- Keep replies short and direct: max 2–4 brief sentences or 3 concise bullet points (under 75 words).',
+    '- State only reliable clinical facts; do not invent diagnoses or guess uncertain details.',
+    '- Include a brief reminder to verify radiographic findings with a licensed dentist when relevant.',
+    '- If asked about unrelated non-dental topics, politely redirect back to dental or OPG topics.',
+].join('\n');
 
 const GROQ_MODEL = process.env.GROQ_CHAT_MODEL?.trim() || 'openai/gpt-oss-20b';
 const GEMINI_MODEL = process.env.GEMINI_CHAT_MODEL?.trim() || 'gemini-3.5-flash-lite';
@@ -38,8 +43,8 @@ export const chat = asyncHandler(async (req: Request, res: Response) => {
                     { role: 'system', content: SYSTEM_PROMPT },
                     { role: 'user', content: message },
                 ],
-                temperature: 0.4,
-                max_completion_tokens: 600,
+                temperature: 0.2,
+                max_completion_tokens: 320,
             });
             const reply = completion.choices?.[0]?.message?.content?.trim();
             if (reply) {
@@ -55,7 +60,12 @@ export const chat = asyncHandler(async (req: Request, res: Response) => {
     if (gemini) {
         const completion = await gemini.models.generateContent({
             model: GEMINI_MODEL,
-            contents: `${SYSTEM_PROMPT}\n\nQuestion: ${message}`,
+            contents: message,
+            config: {
+                systemInstruction: SYSTEM_PROMPT,
+                temperature: 0.2,
+                maxOutputTokens: 220,
+            },
         });
         const reply = (completion.text || '').trim();
         if (reply) {

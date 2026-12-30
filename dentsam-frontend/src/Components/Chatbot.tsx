@@ -228,9 +228,9 @@ export default function Chatbot() {
         .ed-chat-window {
           position: fixed;
           right: 24px;
-          bottom: 86px;
-          width: min(400px, calc(100vw - 32px));
-          height: min(560px, 76svh);
+          bottom: 82px;
+          width: min(370px, calc(100vw - 32px));
+          height: min(490px, 72svh);
           z-index: 9998;
           display: flex;
           flex-direction: column;
