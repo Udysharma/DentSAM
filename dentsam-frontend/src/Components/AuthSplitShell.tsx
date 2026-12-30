@@ -14,18 +14,18 @@ interface AuthSplitShellProps {
 }
 
 const MOSAIC_ARCS = [
-  { r: 220, a0: 195, a1: 252, fill: 'rgba(127, 184, 234, 0.24)' },
-  { r: 320, a0: 205, a1: 248, fill: 'rgba(58, 134, 200, 0.34)' },
-  { r: 320, a0: 248, a1: 288, fill: 'rgba(20, 184, 166, 0.26)' },
-  { r: 420, a0: 185, a1: 225, fill: 'rgba(127, 184, 234, 0.82)' },
-  { r: 420, a0: 225, a1: 262, fill: 'rgba(14, 116, 144, 0.55)' },
-  { r: 420, a0: 262, a1: 298, fill: 'rgba(58, 134, 200, 0.48)' },
-  { r: 520, a0: 192, a1: 230, fill: 'rgba(15, 76, 117, 0.52)' },
-  { r: 520, a0: 230, a1: 268, fill: 'rgba(56, 189, 248, 0.72)' },
-  { r: 520, a0: 268, a1: 306, fill: 'rgba(20, 184, 166, 0.78)' },
-  { r: 620, a0: 175, a1: 215, fill: 'rgba(127, 184, 234, 0.16)' },
-  { r: 620, a0: 215, a1: 255, fill: 'rgba(14, 165, 233, 0.88)' },
-  { r: 620, a0: 255, a1: 295, fill: 'rgba(17, 94, 89, 0.65)' },
+  { r: 190, a0: 270, a1: 325, fill: 'rgba(127, 184, 234, 0.22)' },
+  { r: 280, a0: 278, a1: 322, fill: 'rgba(58, 134, 200, 0.34)' },
+  { r: 280, a0: 322, a1: 365, fill: 'rgba(20, 184, 166, 0.28)' },
+  { r: 370, a0: 266, a1: 306, fill: 'rgba(127, 184, 234, 0.72)' },
+  { r: 370, a0: 306, a1: 344, fill: 'rgba(14, 116, 144, 0.56)' },
+  { r: 370, a0: 344, a1: 382, fill: 'rgba(58, 134, 200, 0.44)' },
+  { r: 460, a0: 272, a1: 312, fill: 'rgba(15, 76, 117, 0.5)' },
+  { r: 460, a0: 312, a1: 350, fill: 'rgba(56, 189, 248, 0.68)' },
+  { r: 460, a0: 350, a1: 388, fill: 'rgba(20, 184, 166, 0.72)' },
+  { r: 550, a0: 265, a1: 305, fill: 'rgba(127, 184, 234, 0.16)' },
+  { r: 550, a0: 305, a1: 342, fill: 'rgba(14, 165, 233, 0.78)' },
+  { r: 550, a0: 342, a1: 382, fill: 'rgba(17, 94, 89, 0.62)' },
 ];
 
 function polarSectorPath(cx: number, cy: number, rInner: number, rOuter: number, deg0: number, deg1: number): string {
@@ -58,12 +58,82 @@ export default function AuthSplitShell({
 
   return (
     <div className={`auth-split-page auth-split-page--${mode}`}>
-      <aside className="auth-split-rail">
-        <div className="auth-split-rail__top">
+      <section className="auth-split-showcase" aria-label="DentSAM clinical showcase">
+        <svg
+          className="auth-split-mosaic"
+          viewBox="0 0 700 900"
+          preserveAspectRatio="xMinYMax slice"
+          aria-hidden="true"
+        >
+          {[190, 280, 370, 460, 550, 640, 730].map((r) => (
+            <circle
+              key={`ring-${r}`}
+              cx="20"
+              cy="900"
+              r={r}
+              fill="none"
+              stroke="rgba(127, 184, 234, 0.14)"
+              strokeWidth="1"
+            />
+          ))}
+          {[265, 285, 305, 325, 345, 365, 385].map((deg) => {
+            const rad = (deg * Math.PI) / 180;
+            return (
+              <line
+                key={`ray-${deg}`}
+                x1="20"
+                y1="900"
+                x2={(20 + 760 * Math.cos(rad)).toFixed(1)}
+                y2={(900 + 760 * Math.sin(rad)).toFixed(1)}
+                stroke="rgba(127, 184, 234, 0.1)"
+                strokeWidth="1"
+              />
+            );
+          })}
+          {MOSAIC_ARCS.map((arc, idx) => (
+            <path
+              key={idx}
+              d={polarSectorPath(20, 900, arc.r, arc.r + 88, arc.a0, arc.a1)}
+              fill={arc.fill}
+              stroke="rgba(4, 19, 28, 0.58)"
+              strokeWidth="1.5"
+            />
+          ))}
+        </svg>
+
+        <div className="auth-split-showcase__scrim" aria-hidden="true" />
+
+        <div className="auth-split-showcase__top">
           <Link to="/" className="auth-split-brand" aria-label="DentSAM home">
             <span className="brand-mark" aria-hidden="true">DS</span>
             <span className="auth-split-brand__name">DentSAM</span>
           </Link>
+        </div>
+
+        <div className="auth-split-showcase__content">
+          <p className="auth-split-showcase__eyebrow">DENTSAM CLINICAL SUITE</p>
+          <h2>{showcaseTitle}</h2>
+          <p className="auth-split-showcase__copy">{showcaseBody}</p>
+          <Link to="/AboutUs" className="auth-split-showcase__link">
+            <span>Explore Architecture</span>
+            <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+
+        <div className="auth-split-showcase__footer">
+          <span>YOLO11 + MobileSAM</span>
+          <span>6 Pathologies</span>
+          <span>0.3s Avg</span>
+          <span>FDI 32 Chart</span>
+        </div>
+      </section>
+
+      <main className="auth-split-rail">
+        <div className="auth-split-rail__top">
+          <nav className="auth-split-top-nav" aria-label="Quick links">
+            <Link to="/">Overview</Link>
+            <Link to="/AboutUs">Architecture</Link>
+          </nav>
 
           <button
             type="button"
@@ -86,68 +156,7 @@ export default function AuthSplitShell({
 
           {children}
         </div>
-      </aside>
-
-      <section className="auth-split-showcase" aria-label="DentSAM clinical showcase">
-        <svg
-          className="auth-split-mosaic"
-          viewBox="0 0 900 900"
-          preserveAspectRatio="xMaxYMax slice"
-          aria-hidden="true"
-        >
-          {[220, 320, 420, 520, 620, 720, 820].map((r) => (
-            <circle
-              key={`ring-${r}`}
-              cx="880"
-              cy="900"
-              r={r}
-              fill="none"
-              stroke="rgba(127, 184, 234, 0.12)"
-              strokeWidth="1"
-            />
-          ))}
-          {[175, 195, 215, 235, 255, 275, 295].map((deg) => {
-            const rad = (deg * Math.PI) / 180;
-            return (
-              <line
-                key={`ray-${deg}`}
-                x1="880"
-                y1="900"
-                x2={(880 + 840 * Math.cos(rad)).toFixed(1)}
-                y2={(900 + 840 * Math.sin(rad)).toFixed(1)}
-                stroke="rgba(127, 184, 234, 0.1)"
-                strokeWidth="1"
-              />
-            );
-          })}
-          {MOSAIC_ARCS.map((arc, idx) => (
-            <path
-              key={idx}
-              d={polarSectorPath(880, 900, arc.r, arc.r + 98, arc.a0, arc.a1)}
-              fill={arc.fill}
-              stroke="rgba(4, 19, 28, 0.55)"
-              strokeWidth="1.5"
-            />
-          ))}
-        </svg>
-
-        <div className="auth-split-showcase__content">
-          <p className="auth-split-showcase__eyebrow">DENTSAM CLINICAL SUITE</p>
-          <h2>{showcaseTitle}</h2>
-          <p className="auth-split-showcase__copy">{showcaseBody}</p>
-          <Link to="/AboutUs" className="auth-split-showcase__link">
-            <span>Explore Architecture</span>
-            <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-
-        <div className="auth-split-showcase__footer">
-          <span>YOLO11 + MobileSAM</span>
-          <span>6 OPG Pathologies</span>
-          <span>0.3s Avg Inference</span>
-          <span>FDI 32 Notation</span>
-        </div>
-      </section>
+      </main>
     </div>
   );
 }

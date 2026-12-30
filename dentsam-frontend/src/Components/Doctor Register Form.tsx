@@ -52,6 +52,7 @@ function validateIndianPhone(val?: string): string | true {
 function DoctorRegister({ setEmail }: DoctorRegisterProps) {
   const baseURL = apiUrl('/api/auth/signup');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const navigate = useNavigate();
   const {
@@ -148,6 +149,7 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
             <input
               id="firstName"
               type="text"
+              autoComplete="given-name"
               className={`auth-split-input${errors.firstName ? ' error' : ''}`}
               placeholder="First name"
               {...register('firstName', { required: 'Required' })}
@@ -160,6 +162,7 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
             <input
               id="lastName"
               type="text"
+              autoComplete="family-name"
               className={`auth-split-input${errors.lastName ? ' error' : ''}`}
               placeholder="Last name"
               {...register('lastName', { required: 'Required' })}
@@ -173,6 +176,7 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
           <input
             id="email"
             type="email"
+            autoComplete="email"
             className={`auth-split-input${errors.email ? ' error' : ''}`}
             placeholder="doctor@clinic.com"
             {...register('email', {
@@ -189,11 +193,21 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
         <div className="auth-split-field">
           <label htmlFor="password">
             <span>Password</span>
-            {pwdStrength.label && <span className="auth-split-muted">{pwdStrength.label}</span>}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+              {pwdStrength.label && <span className="auth-split-muted">{pwdStrength.label}</span>}
+              <button
+                type="button"
+                className="auth-split-inline-btn"
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </span>
           </label>
           <input
             id="password"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
             className={`auth-split-input${errors.password ? ' error' : ''}`}
             placeholder="Minimum 6 characters"
             {...register('password', {
@@ -291,6 +305,7 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
             <input
               id="clinicAddress"
               type="text"
+              autoComplete="street-address"
               className="auth-split-input"
               placeholder="Street & city"
               {...register('clinicAddress')}

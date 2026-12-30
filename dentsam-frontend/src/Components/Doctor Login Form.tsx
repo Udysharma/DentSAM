@@ -175,6 +175,7 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
             <input
               id="login-email"
               type="email"
+              autoComplete="email"
               className={`auth-split-input${errors.email ? ' error' : ''}`}
               value={email}
               onChange={(e) => {
@@ -202,6 +203,7 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
             <input
               id="login-password"
               type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
               className={`auth-split-input${errors.password ? ' error' : ''}`}
               value={password}
               onChange={(e) => {

@@ -2,12 +2,24 @@ import { useEffect } from 'react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { observeDisplayRefreshRate } from '../lib/displayRefresh';
 
-/** Lenis inertia scrolling wired into GSAP's ticker, excluding interactive canvas/modal regions. */
+/**
+ * Lenis inertia scrolling synced to GSAP's uncapped display VSync ticker
+ * (adapts automatically to 60Hz, 90Hz, 120Hz, 144Hz, 240Hz panels).
+ */
 export default function SmoothScroll() {
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const stopRefreshObserver = observeDisplayRefreshRate();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return () => {
+        stopRefreshObserver();
+      };
+    }
+
     gsap.registerPlugin(ScrollTrigger);
+    gsap.ticker.fps(-1);
+    gsap.ticker.lagSmoothing(0);
 
     const lenis = new Lenis({
       duration: 1.05,
@@ -20,9 +32,9 @@ export default function SmoothScroll() {
     lenis.on('scroll', ScrollTrigger.update);
     const tick = (time: number) => lenis.raf(time * 1000);
     gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
 
     return () => {
+      stopRefreshObserver();
       gsap.ticker.remove(tick);
       lenis.destroy();
     };

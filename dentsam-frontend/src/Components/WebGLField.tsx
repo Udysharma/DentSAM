@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext';
+import { frameLerp } from '../lib/displayRefresh';
 
 interface WebGLFieldProps {
   mode?: 0 | 1 | 2 | 3 | 4;
@@ -77,12 +78,17 @@ export default function WebGLField({ mode = 0, tone = 'auto', className = '' }: 
     setReady(true);
 
     let rafId = 0;
+    let lastTime = 0;
 
     const render = (time: number) => {
       if (document.visibilityState === 'visible') {
+        const dt = lastTime > 0 ? (time - lastTime) / 1000 : 1 / 60;
+        lastTime = time;
+        const smooth = frameLerp(0.055, dt);
+
         const dark = isDarkRef.current;
-        pointer.x += (pointer.tx - pointer.x) * 0.055;
-        pointer.y += (pointer.ty - pointer.y) * 0.055;
+        pointer.x += (pointer.tx - pointer.x) * smooth;
+        pointer.y += (pointer.ty - pointer.y) * smooth;
 
         ctx.clearRect(0, 0, width, height);
 
