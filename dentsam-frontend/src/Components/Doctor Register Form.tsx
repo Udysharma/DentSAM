@@ -1,9 +1,10 @@
 import { useForm } from 'react-hook-form';
 import axios from 'axios';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { apiUrl } from '../config/api';
+import AuthSplitShell from './AuthSplitShell';
 
 interface FormData {
   firstName: string;
@@ -115,295 +116,194 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
   }
 
   return (
-    <div className="ed-page">
-      <style>{`
-        .reg-grid-2 {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 24px;
-        }
-        .reg-progress-track {
-          width: 100%;
-          height: 2px;
-          background: var(--line-soft);
-          margin: 10px 0 28px;
-        }
-        .reg-progress-fill {
-          height: 100%;
-          background: var(--ice);
-          transition: width 250ms var(--ease);
-        }
-        .pwd-bars {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 4px;
-          margin-top: 8px;
-        }
-        .pwd-bar {
-          height: 3px;
-          background: var(--line-soft);
-        }
-        .pwd-bar.active { background: var(--ink); }
-        .pwd-bar.strong { background: var(--green); }
-        @media (max-width: 620px) {
-          .reg-grid-2 { grid-template-columns: 1fr; }
-        }
-      `}</style>
+    <AuthSplitShell
+      mode="register"
+      title="Create your clinic account"
+      switchPrompt="Already have an account?"
+      switchLabel="Log In"
+      switchTo="/Login"
+      showcaseTitle={
+        <>
+          Set up your AI dental
+          <br />
+          workspace in seconds
+        </>
+      }
+      showcaseBody="Verify your medical credentials via email OTP to unlock panoramic OPG detection, patient directories, and INR treatment quotations."
+    >
+      <div className="auth-split-progress">
+        <div className="auth-split-progress__meta">
+          <span>Profile completion</span>
+          <strong>{progressPercentage}%</strong>
+        </div>
+        <div className="auth-split-progress__track">
+          <div className="auth-split-progress__fill" style={{ width: `${progressPercentage}%` }} />
+        </div>
+      </div>
 
-      <div className="auth-open-shell">
-        <div className="auth-open-intro">
-          <div>
-            <p className="section-number" style={{ marginBottom: '14px' }}>
-              01 / Clinic Onboarding
-            </p>
-            <h1>
-              Create
-              <br />
-              Doctor
-              <br />
-              Account.
-            </h1>
+      <form onSubmit={handleSubmit(onSubmit)} className="auth-split-form auth-split-form--compact" noValidate>
+        <div className="auth-split-grid-2">
+          <div className="auth-split-field">
+            <label htmlFor="firstName">First Name</label>
+            <input
+              id="firstName"
+              type="text"
+              className={`auth-split-input${errors.firstName ? ' error' : ''}`}
+              placeholder="First name"
+              {...register('firstName', { required: 'Required' })}
+            />
+            {errors.firstName && <span className="ed-error">{errors.firstName.message}</span>}
           </div>
 
-          <p className="auth-open-lead">
-            Register your medical credentials to receive OTP verification and unlock DentSAM’s
-            panoramic OPG diagnostics and patient management suite.
-          </p>
-
-          <ul className="auth-open-specs">
-            <li>
-              <span>Detection Engine</span>
-              <strong>YOLO11 + MobileSAM</strong>
-            </li>
-            <li>
-              <span>Tooth Charting</span>
-              <strong>FDI 32 Notation</strong>
-            </li>
-            <li>
-              <span>Verification</span>
-              <strong>6-Digit Email OTP</strong>
-            </li>
-          </ul>
-
-          <div className="auth-open-stats">
-            <div>
-              <strong>0.3s</strong>
-              Inference speed
-            </div>
-            <div>
-              <strong>6 Classes</strong>
-              OPG pathologies
-            </div>
-            <div>
-              <strong>PDF</strong>
-              Cost quotations
-            </div>
+          <div className="auth-split-field">
+            <label htmlFor="lastName">Last Name</label>
+            <input
+              id="lastName"
+              type="text"
+              className={`auth-split-input${errors.lastName ? ' error' : ''}`}
+              placeholder="Last name"
+              {...register('lastName', { required: 'Required' })}
+            />
+            {errors.lastName && <span className="ed-error">{errors.lastName.message}</span>}
           </div>
         </div>
 
-        <div className="auth-open-form">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <span className="section-number" style={{ margin: 0 }}>
-              Profile completion
-            </span>
-            <span style={{ fontFamily: 'var(--mono)', fontSize: '11px', fontWeight: 600 }}>
-              {progressPercentage}%
-            </span>
-          </div>
-          <div className="reg-progress-track">
-            <div className="reg-progress-fill" style={{ width: `${progressPercentage}%` }} />
-          </div>
+        <div className="auth-split-field">
+          <label htmlFor="email">Email Address</label>
+          <input
+            id="email"
+            type="email"
+            className={`auth-split-input${errors.email ? ' error' : ''}`}
+            placeholder="doctor@clinic.com"
+            {...register('email', {
+              required: 'Required',
+              pattern: {
+                value: /^[^@ ]+@[^@ ]+\.[^@ .]{2,}$/,
+                message: 'Invalid email address',
+              },
+            })}
+          />
+          {errors.email && <span className="ed-error">{errors.email.message}</span>}
+        </div>
 
-          <form
-            onSubmit={handleSubmit(onSubmit)}
-            style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}
-            noValidate
-          >
-            <div className="reg-grid-2">
-              <div>
-                <label className="ed-label" htmlFor="firstName">First Name</label>
-                <input
-                  id="firstName"
-                  type="text"
-                  className={`ed-input auth-open-input${errors.firstName ? ' error' : ''}`}
-                  placeholder="First name"
-                  {...register('firstName', { required: 'Required' })}
+        <div className="auth-split-field">
+          <label htmlFor="password">
+            <span>Password</span>
+            {pwdStrength.label && <span className="auth-split-muted">{pwdStrength.label}</span>}
+          </label>
+          <input
+            id="password"
+            type="password"
+            className={`auth-split-input${errors.password ? ' error' : ''}`}
+            placeholder="Minimum 6 characters"
+            {...register('password', {
+              required: 'Required',
+              minLength: { value: 6, message: 'Min 6 characters' },
+            })}
+          />
+          {pwdVal && (
+            <div className="auth-split-pwd-bars">
+              {[25, 50, 75, 100].map((threshold) => (
+                <div
+                  key={threshold}
+                  className={`auth-split-pwd-bar${
+                    pwdStrength.score >= threshold ? (pwdStrength.score === 100 ? ' strong' : ' active') : ''
+                  }`}
                 />
-                {errors.firstName && <span className="ed-error">{errors.firstName.message}</span>}
-              </div>
-
-              <div>
-                <label className="ed-label" htmlFor="lastName">Last Name</label>
-                <input
-                  id="lastName"
-                  type="text"
-                  className={`ed-input auth-open-input${errors.lastName ? ' error' : ''}`}
-                  placeholder="Last name"
-                  {...register('lastName', { required: 'Required' })}
-                />
-                {errors.lastName && <span className="ed-error">{errors.lastName.message}</span>}
-              </div>
+              ))}
             </div>
+          )}
+          {errors.password && <span className="ed-error">{errors.password.message}</span>}
+        </div>
 
-            <div>
-              <label className="ed-label" htmlFor="email">Email Address</label>
+        <div className="auth-split-grid-2">
+          <div className="auth-split-field">
+            <label htmlFor="medicalId">Medical License ID</label>
+            <input
+              id="medicalId"
+              type="text"
+              className={`auth-split-input${errors.medicalId ? ' error' : ''}`}
+              placeholder="DENT-849201"
+              {...register('medicalId', { required: 'Required' })}
+            />
+            {errors.medicalId && <span className="ed-error">{errors.medicalId.message}</span>}
+          </div>
+
+          <div className="auth-split-field">
+            <label htmlFor="yearsOfExperience">Experience (Years)</label>
+            <input
+              id="yearsOfExperience"
+              type="number"
+              className={`auth-split-input${errors.yearsOfExperience ? ' error' : ''}`}
+              placeholder="5"
+              {...register('yearsOfExperience', {
+                required: 'Required',
+                valueAsNumber: true,
+                min: { value: 0, message: 'Invalid' },
+              })}
+            />
+            {errors.yearsOfExperience && (
+              <span className="ed-error">{errors.yearsOfExperience.message}</span>
+            )}
+          </div>
+        </div>
+
+        <div className="auth-split-grid-2">
+          <div className="auth-split-field">
+            <label htmlFor="clinicPhone">
+              <span>Clinic Phone</span>
+              <span className={isPhoneValid ? 'auth-split-ok' : 'auth-split-muted'}>
+                {isPhoneValid ? 'Valid +91' : 'Optional'}
+              </span>
+            </label>
+            <div className={`auth-split-phone${errors.clinicPhone ? ' error' : ''}`}>
+              <span className="auth-split-phone__prefix" aria-hidden="true">+91</span>
               <input
-                id="email"
-                type="email"
-                className={`ed-input auth-open-input${errors.email ? ' error' : ''}`}
-                placeholder="doctor@clinic.com"
-                {...register('email', {
-                  required: 'Required',
-                  pattern: {
-                    value: /^[^@ ]+@[^@ ]+\.[^@ .]{2,}$/,
-                    message: 'Invalid email address',
+                id="clinicPhone"
+                type="tel"
+                inputMode="numeric"
+                maxLength={16}
+                autoComplete="tel-national"
+                className="auth-split-input auth-split-phone__input"
+                placeholder="9876543210"
+                {...register('clinicPhone', {
+                  validate: validateIndianPhone,
+                  onChange: (e) => {
+                    const clean = normalizeIndianDigits(e.target.value);
+                    if (clean !== e.target.value) {
+                      e.target.value = clean;
+                      setValue('clinicPhone', clean, { shouldValidate: true });
+                    }
                   },
                 })}
               />
-              {errors.email && <span className="ed-error">{errors.email.message}</span>}
             </div>
+            {errors.clinicPhone && (
+              <span className="ed-error">{errors.clinicPhone.message}</span>
+            )}
+          </div>
 
-            <div>
-              <label className="ed-label" htmlFor="password">
-                <span>Password</span>
-                {pwdStrength.label && <span>Strength: {pwdStrength.label}</span>}
-              </label>
-              <input
-                id="password"
-                type="password"
-                className={`ed-input auth-open-input${errors.password ? ' error' : ''}`}
-                placeholder="Minimum 6 characters"
-                {...register('password', {
-                  required: 'Required',
-                  minLength: { value: 6, message: 'Min 6 characters' },
-                })}
-              />
-              {pwdVal && (
-                <div className="pwd-bars">
-                  {[25, 50, 75, 100].map((threshold) => (
-                    <div
-                      key={threshold}
-                      className={`pwd-bar${pwdStrength.score >= threshold ? (pwdStrength.score === 100 ? ' strong' : ' active') : ''}`}
-                    />
-                  ))}
-                </div>
-              )}
-              {errors.password && <span className="ed-error">{errors.password.message}</span>}
-            </div>
-
-            <div className="reg-grid-2">
-              <div>
-                <label className="ed-label" htmlFor="medicalId">Medical License ID</label>
-                <input
-                  id="medicalId"
-                  type="text"
-                  className={`ed-input auth-open-input${errors.medicalId ? ' error' : ''}`}
-                  placeholder="DENT-849201"
-                  {...register('medicalId', { required: 'Required' })}
-                />
-                {errors.medicalId && <span className="ed-error">{errors.medicalId.message}</span>}
-              </div>
-
-              <div>
-                <label className="ed-label" htmlFor="yearsOfExperience">Experience (Years)</label>
-                <input
-                  id="yearsOfExperience"
-                  type="number"
-                  className={`ed-input auth-open-input${errors.yearsOfExperience ? ' error' : ''}`}
-                  placeholder="5"
-                  {...register('yearsOfExperience', {
-                    required: 'Required',
-                    valueAsNumber: true,
-                    min: { value: 0, message: 'Invalid' },
-                  })}
-                />
-                {errors.yearsOfExperience && (
-                  <span className="ed-error">{errors.yearsOfExperience.message}</span>
-                )}
-              </div>
-            </div>
-
-            <div className="reg-grid-2">
-              <div>
-                <label className="ed-label" htmlFor="clinicPhone">
-                  <span>Clinic Phone</span>
-                  <small style={{ color: isPhoneValid ? 'var(--green)' : 'var(--muted)' }}>
-                    {isPhoneValid ? 'Valid +91' : 'Optional'}
-                  </small>
-                </label>
-                <div className={`auth-open-phone${errors.clinicPhone ? ' error' : ''}`}>
-                  <span className="auth-open-phone-prefix" aria-hidden="true">+91</span>
-                  <input
-                    id="clinicPhone"
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={16}
-                    autoComplete="tel-national"
-                    className={`ed-input auth-open-input auth-open-phone-input${errors.clinicPhone ? ' error' : ''}`}
-                    placeholder="9876543210"
-                    {...register('clinicPhone', {
-                      validate: validateIndianPhone,
-                      onChange: (e) => {
-                        const clean = normalizeIndianDigits(e.target.value);
-                        if (clean !== e.target.value) {
-                          e.target.value = clean;
-                          setValue('clinicPhone', clean, { shouldValidate: true });
-                        }
-                      },
-                    })}
-                  />
-                </div>
-                {errors.clinicPhone && (
-                  <span className="ed-error">{errors.clinicPhone.message}</span>
-                )}
-              </div>
-
-              <div>
-                <label className="ed-label" htmlFor="clinicAddress">
-                  <span>Clinic Address</span>
-                  <small style={{ color: 'var(--muted)' }}>Optional</small>
-                </label>
-                <input
-                  id="clinicAddress"
-                  type="text"
-                  className="ed-input auth-open-input"
-                  placeholder="Clinic street & city"
-                  {...register('clinicAddress')}
-                />
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '16px',
-                flexWrap: 'wrap',
-                marginTop: '8px',
-              }}
-            >
-              <button type="submit" className="ed-btn" disabled={loading}>
-                <span>{loading ? 'Creating Account…' : 'Create Account'}</span>
-                <span aria-hidden="true">↗</span>
-              </button>
-
-              <Link
-                to="/Login"
-                style={{
-                  fontFamily: 'var(--mono)',
-                  fontSize: '10px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                }}
-              >
-                Already registered? Sign In →
-              </Link>
-            </div>
-          </form>
+          <div className="auth-split-field">
+            <label htmlFor="clinicAddress">
+              <span>Clinic Address</span>
+              <span className="auth-split-muted">Optional</span>
+            </label>
+            <input
+              id="clinicAddress"
+              type="text"
+              className="auth-split-input"
+              placeholder="Street & city"
+              {...register('clinicAddress')}
+            />
+          </div>
         </div>
-      </div>
-    </div>
+
+        <button type="submit" className="auth-split-submit" disabled={loading}>
+          <span>{loading ? 'Creating Account…' : 'Create Account'}</span>
+          <span aria-hidden="true">↗</span>
+        </button>
+      </form>
+    </AuthSplitShell>
   );
 }
 

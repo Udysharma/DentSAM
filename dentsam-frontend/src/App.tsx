@@ -156,6 +156,54 @@ function AppRoutes({
   );
 }
 
+function AppLayout({
+  email,
+  handleVerification,
+  showTop,
+  scrollToTop,
+}: {
+  email: string | null;
+  handleVerification: (newEmail: string) => void;
+  showTop: boolean;
+  scrollToTop: () => void;
+}) {
+  const { pathname } = useLocation();
+  const isAuthSplit = pathname === '/Login' || pathname === '/Register';
+
+  return (
+    <div className="glass-shell">
+      <NavProgressBar />
+      <NavBar />
+      <CommandPalette />
+      <Chatbot />
+      {!isAuthSplit && (
+        <button
+          className={`back-to-top${showTop ? ' visible' : ''}`}
+          onClick={scrollToTop}
+          aria-label="Back to top"
+          title="Back to top"
+        >
+          ↑
+        </button>
+      )}
+      <ThemedToaster />
+      <main
+        id="main"
+        style={{
+          minHeight: isAuthSplit ? '100svh' : 'calc(100svh - var(--header-height))',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <div style={{ flex: 1 }}>
+          <AppRoutes email={email} handleVerification={handleVerification} />
+        </div>
+        {!isAuthSplit && <SiteFooter />}
+      </main>
+    </div>
+  );
+}
+
 function App() {
   const [email, setEmail] = useState<string | null>(() => {
     return sessionStorage.getItem(EMAIL_SESSION_KEY) || null;
@@ -189,27 +237,12 @@ function App() {
             <Preloader />
             <SmoothScroll />
             <PageMotion />
-            <div className="glass-shell">
-              <NavProgressBar />
-              <NavBar />
-              <CommandPalette />
-              <Chatbot />
-              <button
-                className={`back-to-top${showTop ? ' visible' : ''}`}
-                onClick={scrollToTop}
-                aria-label="Back to top"
-                title="Back to top"
-              >
-                ↑
-              </button>
-              <ThemedToaster />
-              <main id="main" style={{ minHeight: 'calc(100svh - var(--header-height))', display: 'flex', flexDirection: 'column' }}>
-                <div style={{ flex: 1 }}>
-                  <AppRoutes email={email} handleVerification={handleVerification} />
-                </div>
-                <SiteFooter />
-              </main>
-            </div>
+            <AppLayout
+              email={email}
+              handleVerification={handleVerification}
+              showTop={showTop}
+              scrollToTop={scrollToTop}
+            />
           </ErrorBoundary>
         </BrowserRouter>
       </ToastProvider>

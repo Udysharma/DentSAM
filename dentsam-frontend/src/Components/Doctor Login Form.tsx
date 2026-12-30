@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiUrl } from '../config/api';
+import AuthSplitShell from './AuthSplitShell';
 
 interface LoginFormProps {
   setEmail: (email: string) => void;
@@ -79,13 +80,13 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
   };
 
   return (
-    <div className="ed-page">
+    <>
       {infoToast && (
         <div
           className="ed-alert"
           style={{
             position: 'fixed',
-            top: '96px',
+            top: '24px',
             right: '24px',
             zIndex: 9999,
             background: 'var(--ink)',
@@ -96,195 +97,135 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
         </div>
       )}
 
-      <div className="auth-open-shell">
-        <div className="auth-open-intro">
-          <div>
-            <p className="section-number" style={{ marginBottom: '14px' }}>
-              01 / Clinician Access
-            </p>
-            <h1>
-              Doctor
-              <br />
-              Sign In.
-            </h1>
-          </div>
-
-          <p className="auth-open-lead">
-            Open your panoramic OPG workspace for AI lesion segmentation, longitudinal scan comparisons,
-            and patient cost quotations.
-          </p>
-
-          <ul className="auth-open-specs">
-            <li>
-              <span>Detection Pipeline</span>
-              <strong>YOLO11 + MobileSAM</strong>
-            </li>
-            <li>
-              <span>Pathology Scope</span>
-              <strong>6 Classes · 0.3s Avg</strong>
-            </li>
-            <li>
-              <span>Clinic Archive</span>
-              <strong>Encrypted Records &amp; PDFs</strong>
-            </li>
-          </ul>
-        </div>
-
-        <div className="auth-open-form">
-          <div style={{ marginBottom: '32px' }}>
-            <p className="section-number" style={{ marginBottom: '8px' }}>
-              Credentials
-            </p>
-            <h2
-              style={{
-                margin: 0,
-                fontSize: 'clamp(28px, 3vw, 40px)',
-                fontWeight: 560,
-                letterSpacing: '-0.04em',
-              }}
-            >
-              Enter your workspace
-            </h2>
-          </div>
-
-          <form
-            onSubmit={handleSubmit}
-            style={{ display: 'flex', flexDirection: 'column', gap: '26px' }}
-            noValidate
+      <AuthSplitShell
+        mode="login"
+        title="Log in to your account"
+        switchPrompt="Don't have an account?"
+        switchLabel="Sign Up"
+        switchTo="/Register"
+        showcaseTitle={
+          <>
+            Read panoramic OPGs
+            <br />
+            faster with DentSAM
+          </>
+        }
+        showcaseBody="Detect cavities, periapical lesions, and impacted teeth in 0.3s, compare pre/post-op scans, and export patient PDFs."
+      >
+        <div className="auth-split-providers">
+          <button
+            type="button"
+            className="auth-split-provider-btn auth-split-provider-btn--full"
+            onClick={() => handleSocialLogin('google')}
+            disabled={isLoading}
           >
-            <div>
-              <label className="ed-label" htmlFor="login-email">
-                <span>Email Address</span>
-                {validateEmail(email) && <span style={{ color: 'var(--green)' }}>Valid</span>}
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                className={`ed-input auth-open-input${errors.email ? ' error' : ''}`}
-                value={email}
-                onChange={(e) => {
-                  setEmailState(e.target.value);
-                  if (errors.email) setErrors({ ...errors, email: undefined });
-                }}
-                placeholder="doctor@clinic.com"
-                disabled={isLoading}
-                required
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
               />
-              {errors.email && <span className="ed-error">{errors.email}</span>}
-            </div>
-
-            <div>
-              <label className="ed-label" htmlFor="login-password">
-                <span>Password</span>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  style={{
-                    background: 'none',
-                    border: 0,
-                    padding: 0,
-                    cursor: 'pointer',
-                    color: 'var(--muted)',
-                    fontFamily: 'var(--mono)',
-                    fontSize: '10px',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
-              </label>
-              <input
-                id="login-password"
-                type={showPassword ? 'text' : 'password'}
-                className={`ed-input auth-open-input${errors.password ? ' error' : ''}`}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (errors.password) setErrors({ ...errors, password: undefined });
-                }}
-                placeholder="••••••••"
-                disabled={isLoading}
-                required
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
               />
-              {errors.password && <span className="ed-error">{errors.password}</span>}
-            </div>
+              <path
+                fill="#FBBC05"
+                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+              />
+            </svg>
+            <span>Continue with Google</span>
+          </button>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Link
-                to="/ForgotPassword"
-                style={{
-                  fontFamily: 'var(--mono)',
-                  fontSize: '10px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                }}
-              >
-                Forgot password?
-              </Link>
-              <Link
-                to="/Register"
-                style={{
-                  fontFamily: 'var(--mono)',
-                  fontSize: '10px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                }}
-              >
-                Create account ↗
-              </Link>
-            </div>
-
-            <button type="submit" className="ed-btn" disabled={isLoading} style={{ width: '100%' }}>
-              <span>{isLoading ? 'Signing in…' : 'Sign In'}</span>
-              <span aria-hidden="true">↗</span>
-            </button>
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                fontFamily: 'var(--mono)',
-                fontSize: '10px',
-                color: 'var(--muted)',
-                textTransform: 'uppercase',
-              }}
+          <div className="auth-split-provider-row">
+            <button
+              type="button"
+              className="auth-split-provider-btn"
+              onClick={() => handleSocialLogin('facebook')}
+              disabled={isLoading}
             >
-              <span style={{ flex: 1, height: 1, background: 'var(--line-soft)' }} />
-              <span>Or continue with</span>
-              <span style={{ flex: 1, height: 1, background: 'var(--line-soft)' }} />
-            </div>
-
-            <div className="auth-open-oauth">
-              <button
-                type="button"
-                className="oauth-btn"
-                onClick={() => handleSocialLogin('google')}
-                disabled={isLoading}
-              >
-                Google ↗
-              </button>
-              <button
-                type="button"
-                className="oauth-btn"
-                onClick={() => handleSocialLogin('facebook')}
-                disabled={isLoading}
-              >
-                Facebook
-              </button>
-              <button
-                type="button"
-                className="oauth-btn"
-                onClick={() => handleSocialLogin('apple')}
-                disabled={isLoading}
-              >
-                Apple
-              </button>
-            </div>
-          </form>
+              Facebook
+            </button>
+            <button
+              type="button"
+              className="auth-split-provider-btn"
+              onClick={() => handleSocialLogin('apple')}
+              disabled={isLoading}
+            >
+              Apple
+            </button>
+          </div>
         </div>
-      </div>
-    </div>
+
+        <div className="auth-split-divider">
+          <span />
+          <p>Or with email and password</p>
+          <span />
+        </div>
+
+        <form onSubmit={handleSubmit} className="auth-split-form" noValidate>
+          <div className="auth-split-field">
+            <label htmlFor="login-email">
+              <span>Email Address</span>
+              {validateEmail(email) && <span className="auth-split-ok">Valid</span>}
+            </label>
+            <input
+              id="login-email"
+              type="email"
+              className={`auth-split-input${errors.email ? ' error' : ''}`}
+              value={email}
+              onChange={(e) => {
+                setEmailState(e.target.value);
+                if (errors.email) setErrors({ ...errors, email: undefined });
+              }}
+              placeholder="doctor@clinic.com"
+              disabled={isLoading}
+              required
+            />
+            {errors.email && <span className="ed-error">{errors.email}</span>}
+          </div>
+
+          <div className="auth-split-field">
+            <label htmlFor="login-password">
+              <span>Password</span>
+              <button
+                type="button"
+                className="auth-split-inline-btn"
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </label>
+            <input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              className={`auth-split-input${errors.password ? ' error' : ''}`}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (errors.password) setErrors({ ...errors, password: undefined });
+              }}
+              placeholder="••••••••"
+              disabled={isLoading}
+              required
+            />
+            {errors.password && <span className="ed-error">{errors.password}</span>}
+          </div>
+
+          <div className="auth-split-meta-row">
+            <Link to="/ForgotPassword">Forgot password?</Link>
+          </div>
+
+          <button type="submit" className="auth-split-submit" disabled={isLoading}>
+            <span>{isLoading ? 'Signing in…' : 'Sign In'}</span>
+            <span aria-hidden="true">↗</span>
+          </button>
+        </form>
+      </AuthSplitShell>
+    </>
   );
 };
 

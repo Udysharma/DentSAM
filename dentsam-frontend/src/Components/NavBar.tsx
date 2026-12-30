@@ -206,7 +206,11 @@ export default function NavBar() {
       : routeEntry.public
     : WORKSPACE_LINKS[location.pathname] || DEFAULT_WORKSPACE_LINKS;
 
-  if (isLoggedIn && location.pathname === '/MainFunctions') {
+  if (
+    (isLoggedIn && location.pathname === '/MainFunctions') ||
+    location.pathname === '/Login' ||
+    location.pathname === '/Register'
+  ) {
     return null;
   }
 
