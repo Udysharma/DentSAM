@@ -16,7 +16,6 @@ const QUICK_REPLIES = [
 ];
 
 const MAX_CHARS = 350;
-const STORAGE_KEY = 'dentsam_chat_history';
 let msgCounter = Date.now();
 
 function nowTime() {
@@ -97,18 +96,7 @@ function renderMarkdown(text: string): React.ReactNode {
 
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Message[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      /* ignore */
-    }
-    return makeInitialMessages();
-  });
+  const [messages, setMessages] = useState<Message[]>(() => makeInitialMessages());
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -121,11 +109,11 @@ export default function Chatbot() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+      localStorage.removeItem('dentsam_chat_history');
     } catch {
       /* ignore */
     }
-  }, [messages]);
+  }, []);
 
   const handleMsgScroll = useCallback(() => {
     const el = messagesAreaRef.current;
@@ -192,13 +180,7 @@ export default function Chatbot() {
   };
 
   const clearChat = () => {
-    const fresh = makeInitialMessages();
-    setMessages(fresh);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-    } catch {
-      /* ignore */
-    }
+    setMessages(makeInitialMessages());
     setShowClearConfirm(false);
   };
 
