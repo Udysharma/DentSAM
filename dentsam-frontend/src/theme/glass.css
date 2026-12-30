@@ -1338,7 +1338,6 @@ body .footer-fine {
     padding-right: 0;
   }
 }
-.reading-progress span,
 .progress-bar-fill {
   background: var(--ice);
 }

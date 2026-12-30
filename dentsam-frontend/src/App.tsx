@@ -53,34 +53,6 @@ function ScrollToTopOnRoute() {
   return null;
 }
 
-function ScrollReadingProgress() {
-  const [ratio, setRatio] = useState(0);
-
-  useEffect(() => {
-    let ticking = false;
-    const update = () => {
-      const max = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
-      setRatio(Math.min(Math.max(window.scrollY / max, 0), 1));
-      ticking = false;
-    };
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(update);
-      }
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    update();
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  return (
-    <div className="reading-progress" aria-hidden="true">
-      <span style={{ transform: `scaleX(${ratio})` }} />
-    </div>
-  );
-}
-
 function NavProgressBar() {
   const location = useLocation();
   const [active, setActive] = useState(false);
@@ -218,7 +190,6 @@ function App() {
             <SmoothScroll />
             <PageMotion />
             <div className="glass-shell">
-              <ScrollReadingProgress />
               <NavProgressBar />
               <NavBar />
               <CommandPalette />
