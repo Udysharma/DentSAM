@@ -10,10 +10,9 @@ interface Message {
 }
 
 const QUICK_REPLIES = [
-  'What is a cavity?',
-  'How is an OPG read?',
-  'Signs of gum disease?',
-  'When to extract a tooth?',
+  'How to interpret OPG radiolucency?',
+  'BDC vs Caries vs Impacted treatment?',
+  'Pre vs post-op OPG follow-up tips',
 ];
 
 const MAX_CHARS = 350;
