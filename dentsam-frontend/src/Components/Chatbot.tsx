@@ -35,12 +35,26 @@ function makeInitialMessages(): Message[] {
 }
 
 function renderMarkdown(text: string): React.ReactNode {
-  const lines = text.split('\n');
+  const cleaned = text
+    .replace(/<br\s*\/?>/gi, '\n')
+    .split('\n')
+    .filter((line) => !/^\s*\|?[\s:-]+\|[\s|:-]*$/.test(line));
   const elements: React.ReactNode[] = [];
 
-  lines.forEach((line, li) => {
-    const isBullet = /^[-•*]\s/.test(line.trim());
-    const content = isBullet ? line.trim().slice(2) : line;
+  cleaned.forEach((rawLine, li) => {
+    const trimmed = rawLine.trim();
+    const isBullet = /^[-•*]\s/.test(trimmed);
+    const isHeading = /^#{1,6}\s+/.test(trimmed);
+    let content = isBullet ? trimmed.slice(2) : isHeading ? `**${trimmed.replace(/^#{1,6}\s+/, '')}**` : rawLine;
+    if (content.trim().startsWith('|') && content.trim().endsWith('|')) {
+      content = content
+        .trim()
+        .slice(1, -1)
+        .split('|')
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .join(' — ');
+    }
 
     const parts = content.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
     const inline = parts.map((p, i) => {

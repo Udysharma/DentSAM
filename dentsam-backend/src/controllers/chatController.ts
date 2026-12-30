@@ -5,12 +5,13 @@ import { asyncHandler } from '../utils/asyncHandler';
 
 const SYSTEM_PROMPT = [
     'You are the DentSAM clinical dental assistant.',
-    'Give accurate, evidence-based answers on dentistry, panoramic OPG radiographs (caries, periapical/BDC lesions, impacted teeth, fractures, root canals), and oral care.',
-    'Rules:',
-    '- Keep replies short and direct: max 2–4 brief sentences or 3 concise bullet points (under 75 words).',
-    '- State only reliable clinical facts; do not invent diagnoses or guess uncertain details.',
-    '- Include a brief reminder to verify radiographic findings with a licensed dentist when relevant.',
-    '- If asked about unrelated non-dental topics, politely redirect back to dental or OPG topics.',
+    'Give classic, clean, clinically accurate answers on dentistry, panoramic OPG radiographs (caries, periapical/BDC lesions, impacted teeth, fractures, root canals), and oral care.',
+    'Formatting rules (strict):',
+    '- NEVER use Markdown tables (|), pipe characters, HTML tags (<br>), or # headings.',
+    '- Write either 2–3 short sentences OR up to 3–4 brief bullet points starting with "- " (under 75 words total).',
+    '- Use **bold** sparingly for key clinical terms only.',
+    '- Be direct and factual; do not invent diagnoses. Briefly remind users to confirm radiographic findings with a licensed dentist.',
+    '- If asked about non-dental topics, politely redirect back to dental or OPG topics.',
 ].join('\n');
 
 const GROQ_MODEL = process.env.GROQ_CHAT_MODEL?.trim() || 'openai/gpt-oss-20b';
@@ -24,6 +25,28 @@ function getGroqClient(): Groq | null {
 function getGeminiClient(): GoogleGenAI | null {
     const key = process.env.GEMINI_API_KEY?.trim();
     return key ? new GoogleGenAI({ apiKey: key }) : null;
+}
+
+function sanitizeReply(raw: string): string {
+    return raw
+        .replace(/<br\s*\/?>/gi, '\n')
+        .split('\n')
+        .filter((line) => !/^\s*\|?[\s:-]+\|[\s|:-]*$/.test(line))
+        .map((line) => {
+            const trimmed = line.trim();
+            if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+                return trimmed
+                    .slice(1, -1)
+                    .split('|')
+                    .map((c) => c.trim())
+                    .filter(Boolean)
+                    .join(' — ');
+            }
+            return line.replace(/^#{1,6}\s+/, '**$&**').replace(/\*\*(#{1,6}\s+)/, '**');
+        })
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
 }
 
 export const chat = asyncHandler(async (req: Request, res: Response) => {
@@ -44,11 +67,11 @@ export const chat = asyncHandler(async (req: Request, res: Response) => {
                     { role: 'user', content: message },
                 ],
                 temperature: 0.2,
-                max_completion_tokens: 320,
+                max_completion_tokens: 300,
             });
-            const reply = completion.choices?.[0]?.message?.content?.trim();
-            if (reply) {
-                res.status(200).json({ reply, provider: 'groq', model: GROQ_MODEL });
+            const rawReply = completion.choices?.[0]?.message?.content?.trim();
+            if (rawReply) {
+                res.status(200).json({ reply: sanitizeReply(rawReply), provider: 'groq', model: GROQ_MODEL });
                 return;
             }
         } catch (err: any) {
@@ -67,9 +90,9 @@ export const chat = asyncHandler(async (req: Request, res: Response) => {
                 maxOutputTokens: 220,
             },
         });
-        const reply = (completion.text || '').trim();
-        if (reply) {
-            res.status(200).json({ reply, provider: 'gemini', model: GEMINI_MODEL });
+        const rawReply = (completion.text || '').trim();
+        if (rawReply) {
+            res.status(200).json({ reply: sanitizeReply(rawReply), provider: 'gemini', model: GEMINI_MODEL });
             return;
         }
     }
