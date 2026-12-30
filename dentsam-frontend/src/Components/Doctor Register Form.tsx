@@ -3,7 +3,6 @@ import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import registerImage from '../assets/Register.png';
 import { apiUrl } from '../config/api';
 
 interface FormData {
@@ -109,50 +108,15 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
       navigate('/MailVerification', { replace: true });
     } catch (err: any) {
       setLoading(false);
-      toast.error(err.response?.data?.error || err.response?.data?.message || 'Registration failed. Please try again.');
+      toast.error(
+        err.response?.data?.error || err.response?.data?.message || 'Registration failed. Please try again.'
+      );
     }
   }
 
   return (
     <div className="ed-page">
       <style>{`
-        .reg-shell {
-          width: var(--page);
-          margin-inline: auto;
-          display: grid;
-          grid-template-columns: 0.85fr 1.15fr;
-          border: 1px solid var(--line);
-        }
-        .reg-aside {
-          padding: clamp(28px, 4vw, 48px);
-          background: var(--paper);
-          border-right: 1px solid var(--line);
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          gap: 28px;
-        }
-        .reg-aside h1 {
-          margin: 0 0 16px;
-          font-size: clamp(38px, 4.8vw, 68px);
-          font-weight: 560;
-          letter-spacing: -0.06em;
-          line-height: 0.9;
-        }
-        .reg-image-box {
-          border: 1px solid var(--line);
-          background: var(--bone);
-          padding: 18px;
-        }
-        .reg-image-box img {
-          width: 100%;
-          max-height: 260px;
-          object-fit: contain;
-        }
-        .reg-form-panel {
-          padding: clamp(28px, 4vw, 52px);
-          background: var(--bone);
-        }
         .reg-grid-2 {
           display: grid;
           grid-template-columns: 1fr 1fr;
@@ -160,13 +124,13 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
         }
         .reg-progress-track {
           width: 100%;
-          height: 3px;
-          background: var(--line);
+          height: 2px;
+          background: var(--line-soft);
           margin: 10px 0 28px;
         }
         .reg-progress-fill {
           height: 100%;
-          background: var(--red);
+          background: var(--ice);
           transition: width 250ms var(--ease);
         }
         .pwd-bars {
@@ -177,68 +141,21 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
         }
         .pwd-bar {
           height: 3px;
-          background: var(--line);
+          background: var(--line-soft);
         }
         .pwd-bar.active { background: var(--ink); }
         .pwd-bar.strong { background: var(--green); }
-        .reg-phone-wrap {
-          display: flex;
-          align-items: center;
-          border-radius: 14px;
-          background: rgba(255, 255, 255, 0.08);
-          border: 1px solid var(--glass-border);
-          backdrop-filter: blur(10px);
-          transition: border-color 180ms ease, box-shadow 180ms ease;
-          overflow: hidden;
-        }
-        :root:not([data-theme='dark']) .reg-phone-wrap {
-          background: rgba(255, 255, 255, 0.65);
-          border-color: var(--line);
-        }
-        .reg-phone-wrap:focus-within {
-          border-color: var(--ice);
-          box-shadow: 0 0 0 3px rgba(127, 184, 234, 0.18);
-        }
-        .reg-phone-wrap.error {
-          border-color: rgba(248, 113, 113, 0.85);
-        }
-        .reg-phone-prefix {
-          flex-shrink: 0;
-          padding: 12px 12px 12px 14px;
-          border-right: 1px solid var(--line-soft);
-          font-family: var(--mono);
-          font-size: 13px;
-          font-weight: 700;
-          letter-spacing: 0.06em;
-          color: var(--ice);
-          user-select: none;
-        }
-        :root:not([data-theme='dark']) .reg-phone-prefix {
-          color: var(--ice-strong);
-        }
-        .reg-phone-input {
-          flex: 1;
-          min-width: 0;
-          border: 0 !important;
-          border-radius: 0 !important;
-          background: transparent !important;
-          box-shadow: none !important;
-          backdrop-filter: none !important;
-          padding: 12px 14px !important;
-        }
-        @media (max-width: 960px) {
-          .reg-shell { grid-template-columns: 1fr; }
-          .reg-aside { border-right: 0; border-bottom: 1px solid var(--line); }
-        }
         @media (max-width: 620px) {
           .reg-grid-2 { grid-template-columns: 1fr; }
         }
       `}</style>
 
-      <div className="reg-shell">
-        <aside className="reg-aside">
+      <div className="auth-open-shell">
+        <div className="auth-open-intro">
           <div>
-            <p className="section-number">01 / Clinic onboarding</p>
+            <p className="section-number" style={{ marginBottom: '14px' }}>
+              01 / Clinic Onboarding
+            </p>
             <h1>
               Create
               <br />
@@ -246,44 +163,45 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
               <br />
               Account.
             </h1>
-            <p style={{ margin: 0, color: 'var(--ink-soft)', fontSize: '15px', lineHeight: 1.55 }}>
-              Register your medical credentials to receive OTP verification and unlock DentSAM’s
-              OPG diagnostics and patient management suite.
-            </p>
           </div>
 
-          <div className="reg-image-box">
-            <img src={registerImage} alt="Dental clinic onboarding illustration" />
-          </div>
+          <p className="auth-open-lead">
+            Register your medical credentials to receive OTP verification and unlock DentSAM’s
+            panoramic OPG diagnostics and patient management suite.
+          </p>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              borderTop: '1px solid var(--line)',
-              paddingTop: '18px',
-              gap: '16px',
-              fontFamily: 'var(--mono)',
-              fontSize: '10px',
-              textTransform: 'uppercase',
-            }}
-          >
+          <ul className="auth-open-specs">
+            <li>
+              <span>Detection Engine</span>
+              <strong>YOLO11 + MobileSAM</strong>
+            </li>
+            <li>
+              <span>Tooth Charting</span>
+              <strong>FDI 32 Notation</strong>
+            </li>
+            <li>
+              <span>Verification</span>
+              <strong>6-Digit Email OTP</strong>
+            </li>
+          </ul>
+
+          <div className="auth-open-stats">
             <div>
-              <strong style={{ display: 'block', fontSize: '24px', fontFamily: 'var(--sans)', letterSpacing: '-0.04em' }}>
-                0.3s
-              </strong>
+              <strong>0.3s</strong>
               Inference speed
             </div>
             <div>
-              <strong style={{ display: 'block', fontSize: '24px', fontFamily: 'var(--sans)', letterSpacing: '-0.04em' }}>
-                OTP
-              </strong>
-              Email verification
+              <strong>6 Classes</strong>
+              OPG pathologies
+            </div>
+            <div>
+              <strong>PDF</strong>
+              Cost quotations
             </div>
           </div>
-        </aside>
+        </div>
 
-        <div className="reg-form-panel">
+        <div className="auth-open-form">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <span className="section-number" style={{ margin: 0 }}>
               Profile completion
@@ -296,14 +214,18 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
             <div className="reg-progress-fill" style={{ width: `${progressPercentage}%` }} />
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }} noValidate>
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}
+            noValidate
+          >
             <div className="reg-grid-2">
               <div>
                 <label className="ed-label" htmlFor="firstName">First Name</label>
                 <input
                   id="firstName"
                   type="text"
-                  className={`ed-input${errors.firstName ? ' error' : ''}`}
+                  className={`ed-input auth-open-input${errors.firstName ? ' error' : ''}`}
                   placeholder="First name"
                   {...register('firstName', { required: 'Required' })}
                 />
@@ -315,7 +237,7 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
                 <input
                   id="lastName"
                   type="text"
-                  className={`ed-input${errors.lastName ? ' error' : ''}`}
+                  className={`ed-input auth-open-input${errors.lastName ? ' error' : ''}`}
                   placeholder="Last name"
                   {...register('lastName', { required: 'Required' })}
                 />
@@ -328,7 +250,7 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
               <input
                 id="email"
                 type="email"
-                className={`ed-input${errors.email ? ' error' : ''}`}
+                className={`ed-input auth-open-input${errors.email ? ' error' : ''}`}
                 placeholder="doctor@clinic.com"
                 {...register('email', {
                   required: 'Required',
@@ -349,7 +271,7 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
               <input
                 id="password"
                 type="password"
-                className={`ed-input${errors.password ? ' error' : ''}`}
+                className={`ed-input auth-open-input${errors.password ? ' error' : ''}`}
                 placeholder="Minimum 6 characters"
                 {...register('password', {
                   required: 'Required',
@@ -375,7 +297,7 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
                 <input
                   id="medicalId"
                   type="text"
-                  className={`ed-input${errors.medicalId ? ' error' : ''}`}
+                  className={`ed-input auth-open-input${errors.medicalId ? ' error' : ''}`}
                   placeholder="DENT-849201"
                   {...register('medicalId', { required: 'Required' })}
                 />
@@ -387,7 +309,7 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
                 <input
                   id="yearsOfExperience"
                   type="number"
-                  className={`ed-input${errors.yearsOfExperience ? ' error' : ''}`}
+                  className={`ed-input auth-open-input${errors.yearsOfExperience ? ' error' : ''}`}
                   placeholder="5"
                   {...register('yearsOfExperience', {
                     required: 'Required',
@@ -409,15 +331,15 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
                     {isPhoneValid ? 'Valid +91' : 'Optional'}
                   </small>
                 </label>
-                <div className={`reg-phone-wrap${errors.clinicPhone ? ' error' : ''}`}>
-                  <span className="reg-phone-prefix" aria-hidden="true">+91</span>
+                <div className={`auth-open-phone${errors.clinicPhone ? ' error' : ''}`}>
+                  <span className="auth-open-phone-prefix" aria-hidden="true">+91</span>
                   <input
                     id="clinicPhone"
                     type="tel"
                     inputMode="numeric"
                     maxLength={16}
                     autoComplete="tel-national"
-                    className={`ed-input reg-phone-input${errors.clinicPhone ? ' error' : ''}`}
+                    className={`ed-input auth-open-input auth-open-phone-input${errors.clinicPhone ? ' error' : ''}`}
                     placeholder="9876543210"
                     {...register('clinicPhone', {
                       validate: validateIndianPhone,
@@ -444,7 +366,7 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
                 <input
                   id="clinicAddress"
                   type="text"
-                  className="ed-input"
+                  className="ed-input auth-open-input"
                   placeholder="Clinic street & city"
                   {...register('clinicAddress')}
                 />
@@ -468,7 +390,12 @@ function DoctorRegister({ setEmail }: DoctorRegisterProps) {
 
               <Link
                 to="/Login"
-                style={{ fontFamily: 'var(--mono)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}
+                style={{
+                  fontFamily: 'var(--mono)',
+                  fontSize: '10px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                }}
               >
                 Already registered? Sign In →
               </Link>

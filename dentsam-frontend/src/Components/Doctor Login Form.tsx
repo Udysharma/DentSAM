@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiUrl } from '../config/api';
-import WebGLField from './WebGLField';
 
 interface LoginFormProps {
   setEmail: (email: string) => void;
@@ -81,96 +80,6 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
 
   return (
     <div className="ed-page">
-      <style>{`
-        .auth-shell {
-          width: var(--page);
-          margin-inline: auto;
-          display: grid;
-          grid-template-columns: 0.92fr 1.08fr;
-          border: 1px solid var(--line);
-          min-height: 620px;
-        }
-        .auth-aside {
-          position: relative;
-          overflow: hidden;
-          padding: clamp(28px, 4vw, 52px);
-          background: #11110f;
-          color: #f1eee6;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          isolation: isolate;
-        }
-        .auth-aside .wasm-canvas,
-        .auth-aside .canvas-fallback {
-          inset: 0;
-          width: 100%;
-          height: 100%;
-        }
-        .auth-aside h1 {
-          margin: 0 0 18px;
-          font-size: clamp(42px, 5vw, 72px);
-          font-weight: 560;
-          letter-spacing: -0.06em;
-          line-height: 0.88;
-        }
-        .auth-spec-list {
-          list-style: none;
-          padding: 0;
-          margin: 28px 0 0;
-          border-top: 1px solid rgba(241, 238, 230, 0.22);
-        }
-        .auth-spec-list li {
-          padding: 12px 0;
-          border-bottom: 1px solid rgba(241, 238, 230, 0.16);
-          font-family: var(--mono);
-          font-size: 11px;
-          letter-spacing: 0.04em;
-          color: rgba(241, 238, 230, 0.84);
-        }
-        .auth-form-panel {
-          padding: clamp(28px, 4vw, 56px);
-          background: var(--bone);
-          display: flex;
-          flex-direction: column;
-          justify-content: center;
-        }
-        .auth-form {
-          display: flex;
-          flex-direction: column;
-          gap: 24px;
-        }
-        .oauth-row {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 10px;
-        }
-        .oauth-btn {
-          min-height: 44px;
-          border: 1px solid var(--line);
-          background: transparent;
-          color: var(--ink);
-          font-family: var(--mono);
-          font-size: 10px;
-          text-transform: uppercase;
-          letter-spacing: 0.06em;
-          cursor: pointer;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          transition: border-color 180ms ease, background 180ms ease;
-        }
-        .oauth-btn:hover:not(:disabled) {
-          border-color: var(--ink);
-          background: var(--paper);
-        }
-        @media (max-width: 900px) {
-          .auth-shell { grid-template-columns: 1fr; }
-          .auth-aside { min-height: 280px; }
-        }
-      `}</style>
-
       {infoToast && (
         <div
           className="ed-alert"
@@ -187,32 +96,42 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
         </div>
       )}
 
-      <div className="auth-shell">
-        <aside className="auth-aside">
-          <WebGLField mode={1} tone="dark" />
-          <div style={{ position: 'relative', zIndex: 2 }}>
-            <p className="section-number" style={{ color: 'rgba(241,238,230,0.65)' }}>
-              01 / Clinician access
+      <div className="auth-open-shell">
+        <div className="auth-open-intro">
+          <div>
+            <p className="section-number" style={{ marginBottom: '14px' }}>
+              01 / Clinician Access
             </p>
             <h1>
               Doctor
               <br />
               Sign In.
             </h1>
-            <p style={{ margin: 0, maxWidth: '360px', fontSize: '15px', color: 'rgba(241,238,230,0.78)' }}>
-              Access panoramic OPG detection, patient records, scan comparisons, and PDF cost quotes.
-            </p>
           </div>
 
-          <ul className="auth-spec-list" style={{ position: 'relative', zIndex: 2 }}>
-            <li>YOLO11 + MOBILESAM DETECTION ENGINE</li>
-            <li>6 DENTAL PATHOLOGY CLASSES · 0.3S AVG</li>
-            <li>ENCRYPTED PATIENT &amp; CLOUDINARY STORAGE</li>
-          </ul>
-        </aside>
+          <p className="auth-open-lead">
+            Open your panoramic OPG workspace for AI lesion segmentation, longitudinal scan comparisons,
+            and patient cost quotations.
+          </p>
 
-        <div className="auth-form-panel">
-          <div style={{ marginBottom: '28px' }}>
+          <ul className="auth-open-specs">
+            <li>
+              <span>Detection Pipeline</span>
+              <strong>YOLO11 + MobileSAM</strong>
+            </li>
+            <li>
+              <span>Pathology Scope</span>
+              <strong>6 Classes · 0.3s Avg</strong>
+            </li>
+            <li>
+              <span>Clinic Archive</span>
+              <strong>Encrypted Records &amp; PDFs</strong>
+            </li>
+          </ul>
+        </div>
+
+        <div className="auth-open-form">
+          <div style={{ marginBottom: '32px' }}>
             <p className="section-number" style={{ marginBottom: '8px' }}>
               Credentials
             </p>
@@ -228,7 +147,11 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
             </h2>
           </div>
 
-          <form onSubmit={handleSubmit} className="auth-form" noValidate>
+          <form
+            onSubmit={handleSubmit}
+            style={{ display: 'flex', flexDirection: 'column', gap: '26px' }}
+            noValidate
+          >
             <div>
               <label className="ed-label" htmlFor="login-email">
                 <span>Email Address</span>
@@ -237,7 +160,7 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
               <input
                 id="login-email"
                 type="email"
-                className={`ed-input${errors.email ? ' error' : ''}`}
+                className={`ed-input auth-open-input${errors.email ? ' error' : ''}`}
                 value={email}
                 onChange={(e) => {
                   setEmailState(e.target.value);
@@ -273,7 +196,7 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
               <input
                 id="login-password"
                 type={showPassword ? 'text' : 'password'}
-                className={`ed-input${errors.password ? ' error' : ''}`}
+                className={`ed-input auth-open-input${errors.password ? ' error' : ''}`}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -289,13 +212,23 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <Link
                 to="/ForgotPassword"
-                style={{ fontFamily: 'var(--mono)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}
+                style={{
+                  fontFamily: 'var(--mono)',
+                  fontSize: '10px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                }}
               >
                 Forgot password?
               </Link>
               <Link
                 to="/Register"
-                style={{ fontFamily: 'var(--mono)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}
+                style={{
+                  fontFamily: 'var(--mono)',
+                  fontSize: '10px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                }}
               >
                 Create account ↗
               </Link>
@@ -317,12 +250,12 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
                 textTransform: 'uppercase',
               }}
             >
-              <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
+              <span style={{ flex: 1, height: 1, background: 'var(--line-soft)' }} />
               <span>Or continue with</span>
-              <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
+              <span style={{ flex: 1, height: 1, background: 'var(--line-soft)' }} />
             </div>
 
-            <div className="oauth-row">
+            <div className="auth-open-oauth">
               <button
                 type="button"
                 className="oauth-btn"
