@@ -1665,7 +1665,7 @@ body .auth-glass-card {
 .auth-split-rail {
   min-height: 100svh;
   background: #0b1118;
-  padding: clamp(20px, 3vh, 36px) clamp(28px, 5vw, 72px) 64px;
+  padding: clamp(20px, 3vh, 36px) clamp(24px, 3.2vw, 44px) 64px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1736,13 +1736,14 @@ body .auth-glass-card {
 }
 .auth-split-rail__body {
   margin: auto;
-  width: min(560px, 100%);
+  width: 100%;
+  max-width: 960px;
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 .auth-split-page--register .auth-split-rail__body {
-  width: min(660px, 100%);
+  max-width: 960px;
 }
 .auth-split-head h1 {
   margin: 0 0 6px;
