@@ -1656,16 +1656,16 @@ body .auth-glass-card {
   min-height: 100svh;
   width: 100%;
   display: grid;
-  grid-template-columns: clamp(320px, 34vw, 440px) minmax(0, 1fr);
+  grid-template-columns: clamp(380px, 42vw, 560px) minmax(0, 1fr);
   background: var(--bone);
 }
 .auth-split-page--register {
-  grid-template-columns: clamp(320px, 33vw, 430px) minmax(0, 1fr);
+  grid-template-columns: clamp(380px, 40vw, 540px) minmax(0, 1fr);
 }
 .auth-split-rail {
   min-height: 100svh;
   background: #0b1118;
-  padding: clamp(20px, 3vh, 36px) clamp(24px, 3.2vw, 44px) 64px;
+  padding: clamp(20px, 3vh, 36px) clamp(28px, 5vw, 72px) 64px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1736,14 +1736,13 @@ body .auth-glass-card {
 }
 .auth-split-rail__body {
   margin: auto;
-  width: 100%;
-  max-width: 960px;
+  width: min(560px, 100%);
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 .auth-split-page--register .auth-split-rail__body {
-  max-width: 960px;
+  width: min(660px, 100%);
 }
 .auth-split-head h1 {
   margin: 0 0 6px;
@@ -2056,7 +2055,7 @@ body .auth-glass-card {
 .auth-split-showcase__content {
   position: relative;
   z-index: 2;
-  max-width: 360px;
+  max-width: 440px;
 }
 .auth-split-showcase__eyebrow {
   margin: 0 0 12px;
