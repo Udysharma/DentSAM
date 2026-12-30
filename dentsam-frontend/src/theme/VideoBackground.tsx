@@ -1,15 +1,21 @@
 import { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 
 const BACKGROUND_PLAYBACK_RATE = 0.6;
 
 /**
- * Fixed, full-page looping video behind every screen.
- * Pauses cleanly when tab is hidden or prefers-reduced-motion is active.
+ * Fixed full-page backdrop:
+ * - On the landing page ('/'), plays the looping 3D hero video.
+ * - On all other routes, renders a calm atmospheric clinical mesh + faint coordinate grid
+ *   with zero video decoding overhead behind forms, tables, and OPG scans.
  */
 export default function VideoBackground() {
+  const { pathname } = useLocation();
+  const isHome = pathname === '/' || pathname === '';
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
+    if (!isHome) return;
     const video = videoRef.current;
     if (!video) return;
 
@@ -37,7 +43,17 @@ export default function VideoBackground() {
       video.removeEventListener('play', applySpeed);
       document.removeEventListener('visibilitychange', applySpeed);
     };
-  }, []);
+  }, [isHome]);
+
+  if (!isHome) {
+    return (
+      <div className="glass-ambient" aria-hidden="true">
+        <div className="glass-ambient__mesh" />
+        <div className="glass-ambient__grid" />
+        <div className="glass-ambient__ring" />
+      </div>
+    );
+  }
 
   return (
     <div className="glass-video" aria-hidden="true">
