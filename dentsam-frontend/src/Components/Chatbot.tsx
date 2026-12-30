@@ -276,7 +276,10 @@ export default function Chatbot() {
         }
         .ed-chat-body {
           flex: 1;
+          min-height: 0;
           overflow-y: auto;
+          overscroll-behavior: contain;
+          touch-action: pan-y;
           padding: 16px;
           display: flex;
           flex-direction: column;
@@ -431,7 +434,12 @@ export default function Chatbot() {
       </button>
 
       {isOpen && (
-        <div className="ed-chat-window" role="dialog" aria-label="DentSAM Clinical Assistant">
+        <div
+          className="ed-chat-window"
+          data-lenis-prevent
+          role="dialog"
+          aria-label="DentSAM Clinical Assistant"
+        >
           <div className="ed-chat-head">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span className="ed-chat-head__emblem" aria-hidden="true">

@@ -27,7 +27,7 @@ export default function SmoothScroll() {
       smoothWheel: true,
       touchMultiplier: 1.35,
       prevent: (node: HTMLElement) =>
-        Boolean(node.closest('[data-lenis-prevent], .studio-viewport, .ed-modal')),
+        Boolean(node.closest('[data-lenis-prevent], .studio-viewport, .ed-modal, .ed-chat-window, .ed-chat-body')),
     });
     lenis.on('scroll', ScrollTrigger.update);
     const tick = (time: number) => lenis.raf(time * 1000);
