@@ -276,7 +276,7 @@ const DoctorAuthPortal: React.FC<DoctorAuthPortalProps> = ({ initialMode, setEma
       setIsShaking(false);
       // Force reflow on the next frame so repeated shakes replay cleanly
       requestAnimationFrame(() => {
-        if (cardRef.current) void cardRef.current.offsetWidth;
+        if (panelRef.current) void panelRef.current.offsetWidth;
         setIsShaking(true);
       });
     }
@@ -741,212 +741,174 @@ const DoctorAuthPortal: React.FC<DoctorAuthPortalProps> = ({ initialMode, setEma
       </button>
 
       <main className="dap-stage">
-        {/* Centered Glassmorphism Auth Panel */}
+        {/* Classic Sliding Curved Split-Panel Auth Container */}
         <section
           ref={panelRef}
-          className={`dap-panel${mode === 'register' ? ' is-register-mode' : ''}${panelExiting ? ' is-exiting' : ''}`}
+          className={`dap-split-shell${mode === 'register' ? ' is-active' : ''}${panelExiting ? ' is-exiting' : ''}${hasErrorGlow ? ' has-error' : ''}${isShaking ? ' is-shaking' : ''}`}
           aria-label="Doctor authentication portal"
           hidden={panelHidden}
         >
-          {/* Left Side: Floating 3D Doctor & Nurse Illustration */}
-          <div
-            className="dap-illustration-stage"
-            onMouseMove={(e) => {
-              if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              const x = (e.clientX - rect.left) / rect.width - 0.5;
-              const y = (e.clientY - rect.top) / rect.height - 0.5;
-              e.currentTarget.style.setProperty('--tilt-y', `${(x * 12).toFixed(2)}deg`);
-              e.currentTarget.style.setProperty('--tilt-x', `${(-y * 9).toFixed(2)}deg`);
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.setProperty('--tilt-y', '0deg');
-              e.currentTarget.style.setProperty('--tilt-x', '0deg');
-            }}
-          >
-            <div className="dap-scene-3d">
-              <div className="dap-aura" aria-hidden="true" />
-              <div className="dap-blob-wrap" aria-hidden="true">
-                <svg className="dap-blob-svg" viewBox="0 0 520 400" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <defs>
-                    <clipPath id="dap-blob-clip">
-                      <path d="M42 260C18 190 36 96 112 60C182 28 242 74 304 92C368 110 448 82 486 142C522 198 514 294 452 342C396 386 308 380 232 372C150 362 66 330 42 260Z" />
-                    </clipPath>
-                    <linearGradient id="dap-blob-grad" x1="0" y1="0" x2="520" y2="400" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="rgba(220, 236, 245, 0.22)" />
-                      <stop offset="55%" stopColor="rgba(160, 185, 200, 0.12)" />
-                      <stop offset="100%" stopColor="rgba(40, 58, 72, 0.16)" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M42 260C18 190 36 96 112 60C182 28 242 74 304 92C368 110 448 82 486 142C522 198 514 294 452 342C396 386 308 380 232 372C150 362 66 330 42 260Z"
-                    fill="url(#dap-blob-grad)"
-                    stroke="rgba(255, 255, 255, 0.14)"
-                    strokeWidth="1.5"
-                  />
-                  <g clipPath="url(#dap-blob-clip)" stroke="rgba(255, 255, 255, 0.08)" strokeWidth="2.5">
-                    <line x1="125" y1="30" x2="125" y2="395" />
-                    <line x1="210" y1="30" x2="210" y2="395" />
-                    <line x1="295" y1="30" x2="295" y2="395" />
-                    <line x1="380" y1="30" x2="380" y2="395" />
-                    <line x1="15" y1="155" x2="515" y2="155" />
-                    <line x1="15" y1="245" x2="515" y2="245" />
-                    <line x1="15" y1="325" x2="515" y2="325" />
-                  </g>
-                </svg>
-              </div>
-              <div className="dap-float-group">
-                <img
-                  src="/auth/doctor-nurse.png"
-                  alt="Doctor and nurse illustration"
-                  className="dap-illustration-img"
-                  draggable={false}
-                />
-                <div className="dap-floor-shadow" aria-hidden="true" />
-              </div>
-            </div>
+          {/* Mobile Switcher */}
+          <div className="dap-mobile-toggle" role="tablist" aria-label="Authentication mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
+              className={mode === 'login' ? 'is-active' : ''}
+              onClick={() => switchMode('login')}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'register'}
+              className={mode === 'register' ? 'is-active' : ''}
+              onClick={() => switchMode('register')}
+            >
+              Sign Up
+            </button>
           </div>
 
-          {/* Right Side: Darker Glass Card */}
-          <div
-            ref={cardRef}
-            className={`dap-card${hasErrorGlow ? ' has-error' : ''}${isShaking ? ' is-shaking' : ''}`}
-          >
-            {/* Login / Register Toggle */}
-            <div className={`dap-mode-switch${mode === 'register' ? ' is-register' : ''}`} role="tablist" aria-label="Authentication mode">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'login'}
-                className={`dap-mode-btn${mode === 'login' ? ' is-active' : ''}`}
-                onClick={() => switchMode('login')}
-              >
-                Login
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'register'}
-                className={`dap-mode-btn${mode === 'register' ? ' is-active' : ''}`}
-                onClick={() => switchMode('register')}
-              >
-                Register
-              </button>
-              <span className="dap-mode-slider" aria-hidden="true" />
-            </div>
+          {/* LEFT PANE: Sign In Form */}
+          <div className="dap-form-pane dap-sign-in-pane">
+            <div className="dap-signin-inner">
+              <h1 className="dap-split-title">Sign In</h1>
 
-            {mode === 'login' && <h1 className="dap-heading">WELCOME!</h1>}
-
-            {feedback && (
-              <div className={`dap-feedback${feedback.type === 'error' ? ' is-error' : ' is-success'}`} role="alert" aria-live="polite">
-                {feedback.text}
-              </div>
-            )}
-
-            {/* LOGIN FORM */}
-            <form className="dap-form" onSubmit={handleLoginSubmit} hidden={mode !== 'login'} noValidate>
-              <div className="dap-input-group">
-                <label htmlFor="dap-login-email" className="dap-sr-only">Your username</label>
-                <input
-                  id="dap-login-email"
-                  type="email"
-                  className="dap-pill-input"
-                  placeholder="Your username"
-                  autoComplete="username"
-                  value={loginEmail}
-                  onChange={(e) => {
-                    setLoginEmail(e.target.value);
-                    if (hasErrorGlow) setHasErrorGlow(false);
-                  }}
-                  disabled={loginLoading}
-                  required
-                />
-              </div>
-
-              <div className="dap-input-group">
-                <label htmlFor="dap-login-password" className="dap-sr-only">Password</label>
-                <input
-                  id="dap-login-password"
-                  type={showLoginPw ? 'text' : 'password'}
-                  className="dap-pill-input has-toggle"
-                  placeholder="Password"
-                  autoComplete="current-password"
-                  value={loginPassword}
-                  onChange={(e) => {
-                    setLoginPassword(e.target.value);
-                    if (hasErrorGlow) setHasErrorGlow(false);
-                  }}
-                  disabled={loginLoading}
-                  required
-                />
+              <div className="dap-social-icons" role="group" aria-label="Social sign-in options">
                 <button
                   type="button"
-                  className="dap-pw-toggle"
-                  aria-label={showLoginPw ? 'Hide password' : 'Show password'}
-                  onClick={() => setShowLoginPw((v) => !v)}
+                  className="dap-icon-tile"
+                  title="Continue with Google"
+                  aria-label="Continue with Google"
+                  onClick={() => handleSocialLogin('google')}
+                  disabled={loginLoading}
                 >
-                  {showLoginPw ? (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-                      <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.2 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                      <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.8 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-                      <line x1="2" x2="22" y1="2" y2="22" />
-                    </svg>
-                  ) : (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                  )}
-                </button>
-              </div>
-
-              <button type="submit" className="dap-primary-btn" disabled={loginLoading}>
-                {loginLoading ? 'Logging in…' : 'Login'}
-              </button>
-
-              <div className="dap-meta-row">
-                <label className="dap-remember">
-                  <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
-                  <span className="dap-check" aria-hidden="true" />
-                  <span>Remember me</span>
-                </label>
-                <Link to="/ForgotPassword" className="dap-text-link">
-                  Forgot your password?
-                </Link>
-              </div>
-
-              <div className="dap-divider"><span>or</span></div>
-
-              <div className="dap-social-stack">
-                <button type="button" className="dap-social-btn" onClick={() => handleSocialLogin('google')} disabled={loginLoading}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                     <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12s4.3 9.7 9.7 9.7c5.6 0 9.3-3.9 9.3-9.5 0-.6-.1-1.1-.2-1.6H12Z" />
                     <path fill="#34A853" d="M3.4 7.5l3.2 2.4C7.4 7.9 9.5 6 12 6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.3 12 2.3c-3.7 0-6.9 2.1-8.6 5.2Z" />
                     <path fill="#FBBC05" d="M12 21.7c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.7-1.7-5.5-4l-3.2 2.5c1.6 3.2 4.9 5.3 8.7 5.3Z" />
                     <path fill="#4285F4" d="M21.3 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.4-1.1 2.4-2.1 3.1l3 2.5c1.8-1.6 2.9-4.1 2.9-7.9Z" />
                   </svg>
-                  <span>Continue with Google</span>
                 </button>
-                <div className="dap-social-row">
-                  <button type="button" className="dap-social-btn" onClick={() => handleSocialLogin('facebook')} disabled={loginLoading}>
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="#1877F2" aria-hidden="true">
-                      <path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.99 3.66 9.12 8.44 9.88v-6.99H7.9V12h2.54V9.8c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99C18.34 21.12 22 16.99 22 12Z" />
-                    </svg>
-                    <span>Facebook</span>
-                  </button>
-                  <button type="button" className="dap-social-btn" onClick={() => handleSocialLogin('apple')} disabled={loginLoading}>
-                    <svg width="16" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M16.37 12.82c-.02-2.25 1.84-3.34 1.92-3.39-1.05-1.53-2.68-1.74-3.26-1.76-1.39-.14-2.71.82-3.41.82-.71 0-1.79-.8-2.95-.78-1.52.02-2.92.88-3.7 2.24-1.58 2.74-.4 6.8 1.13 9.02.75 1.09 1.64 2.31 2.81 2.27 1.13-.05 1.55-.73 2.92-.73 1.36 0 1.75.73 2.94.71 1.22-.02 1.99-1.11 2.73-2.2.86-1.26 1.22-2.48 1.24-2.54-.03-.01-2.35-.9-2.37-3.66ZM14.12 6.23c.62-.75 1.04-1.79.93-2.83-.9.04-1.99.6-2.63 1.35-.58.67-1.08 1.73-.95 2.75 1 .08 2.02-.51 2.65-1.27Z" />
-                    </svg>
-                    <span>Apple</span>
+                <button
+                  type="button"
+                  className="dap-icon-tile"
+                  title="Continue with Facebook"
+                  aria-label="Continue with Facebook"
+                  onClick={() => handleSocialLogin('facebook')}
+                  disabled={loginLoading}
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="#1877F2" aria-hidden="true">
+                    <path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.99 3.66 9.12 8.44 9.88v-6.99H7.9V12h2.54V9.8c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99C18.34 21.12 22 16.99 22 12Z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="dap-icon-tile"
+                  title="Continue with Apple"
+                  aria-label="Continue with Apple"
+                  onClick={() => handleSocialLogin('apple')}
+                  disabled={loginLoading}
+                >
+                  <svg width="19" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M16.37 12.82c-.02-2.25 1.84-3.34 1.92-3.39-1.05-1.53-2.68-1.74-3.26-1.76-1.39-.14-2.71.82-3.41.82-.71 0-1.79-.8-2.95-.78-1.52.02-2.92.88-3.7 2.24-1.58 2.74-.4 6.8 1.13 9.02.75 1.09 1.64 2.31 2.81 2.27 1.13-.05 1.55-.73 2.92-.73 1.36 0 1.75.73 2.94.71 1.22-.02 1.99-1.11 2.73-2.2.86-1.26 1.22-2.48 1.24-2.54-.03-.01-2.35-.9-2.37-3.66ZM14.12 6.23c.62-.75 1.04-1.79.93-2.83-.9.04-1.99.6-2.63 1.35-.58.67-1.08 1.73-.95 2.75 1 .08 2.02-.51 2.65-1.27Z" />
+                  </svg>
+                </button>
+              </div>
+
+              <p className="dap-or-line">or use your clinic email &amp; password</p>
+
+              {feedback && mode === 'login' && (
+                <div className={`dap-feedback${feedback.type === 'error' ? ' is-error' : ' is-success'}`} role="alert" aria-live="polite">
+                  {feedback.text}
+                </div>
+              )}
+
+              <form className="dap-form" onSubmit={handleLoginSubmit} noValidate>
+                <div className="dap-input-group">
+                  <label htmlFor="dap-login-email" className="dap-sr-only">Email</label>
+                  <input
+                    id="dap-login-email"
+                    type="email"
+                    className="dap-clean-input"
+                    placeholder="Email"
+                    autoComplete="username"
+                    value={loginEmail}
+                    onChange={(e) => {
+                      setLoginEmail(e.target.value);
+                      if (hasErrorGlow) setHasErrorGlow(false);
+                    }}
+                    disabled={loginLoading}
+                    required
+                  />
+                </div>
+
+                <div className="dap-input-group">
+                  <label htmlFor="dap-login-password" className="dap-sr-only">Password</label>
+                  <input
+                    id="dap-login-password"
+                    type={showLoginPw ? 'text' : 'password'}
+                    className="dap-clean-input has-toggle"
+                    placeholder="Password"
+                    autoComplete="current-password"
+                    value={loginPassword}
+                    onChange={(e) => {
+                      setLoginPassword(e.target.value);
+                      if (hasErrorGlow) setHasErrorGlow(false);
+                    }}
+                    disabled={loginLoading}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="dap-pw-toggle"
+                    aria-label={showLoginPw ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowLoginPw((v) => !v)}
+                  >
+                    {showLoginPw ? (
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                        <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.2 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                        <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.8 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                        <line x1="2" x2="22" y1="2" y2="22" />
+                      </svg>
+                    ) : (
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    )}
                   </button>
                 </div>
-              </div>
-            </form>
 
-            {/* REGISTER FORM (Real DentSAM Signup + All Screenshot Sections) */}
-            <form className="dap-reg-form" onSubmit={handleRegSubmit(onRegisterSubmit)} hidden={mode !== 'register'} noValidate>
+                <div className="dap-meta-row">
+                  <label className="dap-remember">
+                    <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
+                    <span className="dap-check" aria-hidden="true" />
+                    <span>Remember me</span>
+                  </label>
+                  <Link to="/ForgotPassword" className="dap-text-link">
+                    Forgot Your Password?
+                  </Link>
+                </div>
+
+                <button type="submit" className="dap-primary-btn" disabled={loginLoading}>
+                  {loginLoading ? 'Signing in…' : 'Sign In'}
+                </button>
+              </form>
+            </div>
+          </div>
+
+          {/* RIGHT PANE: Create Your Clinic Account (slides cleanly into view) */}
+          <div className="dap-form-pane dap-sign-up-pane">
+            {feedback && mode === 'register' && (
+              <div className={`dap-feedback${feedback.type === 'error' ? ' is-error' : ' is-success'}`} role="alert" aria-live="polite">
+                {feedback.text}
+              </div>
+            )}
+
+            <form className="dap-reg-form" onSubmit={handleRegSubmit(onRegisterSubmit)} noValidate>
               <div>
                 <h1 className="dap-reg-title">Create your clinic account</h1>
                 <p className="dap-reg-subtitle">
@@ -1014,11 +976,7 @@ const DoctorAuthPortal: React.FC<DoctorAuthPortalProps> = ({ initialMode, setEma
               <div className="dap-field-block">
                 <div className="dap-field-label-row">
                   <label className="dap-field-label" htmlFor="dap-reg-password">Password</label>
-                  <button
-                    type="button"
-                    className="dap-field-action"
-                    onClick={() => setShowRegPw((v) => !v)}
-                  >
+                  <button type="button" className="dap-field-action" onClick={() => setShowRegPw((v) => !v)}>
                     {showRegPw ? 'Hide' : 'Show'}
                   </button>
                 </div>
@@ -1071,9 +1029,7 @@ const DoctorAuthPortal: React.FC<DoctorAuthPortalProps> = ({ initialMode, setEma
                       min: { value: 0, message: 'Invalid' },
                     })}
                   />
-                  {regErrors.yearsOfExperience && (
-                    <span className="dap-field-error">{regErrors.yearsOfExperience.message}</span>
-                  )}
+                  {regErrors.yearsOfExperience && <span className="dap-field-error">{regErrors.yearsOfExperience.message}</span>}
                 </div>
               </div>
 
@@ -1130,6 +1086,47 @@ const DoctorAuthPortal: React.FC<DoctorAuthPortalProps> = ({ initialMode, setEma
                 <span aria-hidden="true">↗</span>
               </button>
             </form>
+          </div>
+
+          {/* SLIDING CURVED OVERLAY TOGGLE PANEL */}
+          <div className="dap-toggle-container" aria-hidden={false}>
+            <div className="dap-toggle-track">
+              {/* Shown on LEFT when Register is active */}
+              <div className="dap-toggle-panel dap-toggle-left">
+                <div className="dap-overlay-art" aria-hidden="true">
+                  <div className="dap-overlay-aura" />
+                  <div className="dap-overlay-img-wrap">
+                    <img src="/auth/doctor-nurse.png" alt="" className="dap-overlay-img" draggable={false} />
+                    <div className="dap-floor-shadow" />
+                  </div>
+                </div>
+                <h2 className="dap-overlay-title">Welcome Back!</h2>
+                <p className="dap-overlay-desc">
+                  Already have a DentSAM clinic account? Sign in to access your patient X-rays and diagnostics.
+                </p>
+                <button type="button" className="dap-ghost-btn" onClick={() => switchMode('login')}>
+                  Sign In
+                </button>
+              </div>
+
+              {/* Shown on RIGHT when Login is active */}
+              <div className="dap-toggle-panel dap-toggle-right">
+                <div className="dap-overlay-art" aria-hidden="true">
+                  <div className="dap-overlay-aura" />
+                  <div className="dap-overlay-img-wrap">
+                    <img src="/auth/doctor-nurse.png" alt="" className="dap-overlay-img" draggable={false} />
+                    <div className="dap-floor-shadow" />
+                  </div>
+                </div>
+                <h2 className="dap-overlay-title">Hello, Doctor!</h2>
+                <p className="dap-overlay-desc">
+                  Register with your clinic credentials to unlock AI panoramic OPG analysis and patient records.
+                </p>
+                <button type="button" className="dap-ghost-btn" onClick={() => switchMode('register')}>
+                  Sign Up
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
