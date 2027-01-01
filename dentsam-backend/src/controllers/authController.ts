@@ -466,10 +466,11 @@ export const logout = asyncHandler(async (req: Request, res: Response) => {
 //   - NOT sent in Referer headers to third-party scripts
 export const googleAuthCallback = asyncHandler(async (req: Request, res: Response) => {
     const user = req.user as any;
-    if (!user || !user.token) {
+    if (!user || !user.dentist) {
         res.redirect(`${FRONTEND_URL}/Login?error=google_auth_failed`);
         return;
     }
+    const session = await issueAuthSession(res, user.dentist);
     // Use hash fragment to avoid token leakage in logs / Referer headers
-    res.redirect(`${FRONTEND_URL}/MainFunctions#token=${user.token}`);
+    res.redirect(`${FRONTEND_URL}/MainFunctions#token=${session.token}`);
 });

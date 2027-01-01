@@ -740,12 +740,8 @@ const DoctorAuthPortal: React.FC<DoctorAuthPortalProps> = ({ initialMode, setEma
     }
   };
 
-  const handleSocialLogin = (provider: 'google' | 'facebook' | 'apple') => {
-    if (provider === 'google') {
-      window.location.href = apiUrl('/api/auth/google');
-    } else {
-      showToast(`${provider.charAt(0).toUpperCase() + provider.slice(1)} login is coming soon.`);
-    }
+  const handleSocialLogin = () => {
+    window.location.href = apiUrl('/api/auth/google');
   };
 
   const handleOpenDestination = (targetRoute: string) => {
@@ -832,45 +828,22 @@ const DoctorAuthPortal: React.FC<DoctorAuthPortalProps> = ({ initialMode, setEma
             <div className="dap-signin-inner">
               <h1 className="dap-split-title">Sign In</h1>
 
-              <div className="dap-social-icons" role="group" aria-label="Social sign-in options">
+              <div className="dap-social-icons" role="group" aria-label="Google sign-in">
                 <button
                   type="button"
-                  className="dap-icon-tile"
+                  className="dap-icon-tile dap-google-tile"
                   title="Continue with Google"
                   aria-label="Continue with Google"
-                  onClick={() => handleSocialLogin('google')}
-                  disabled={loginLoading}
+                  onClick={handleSocialLogin}
+                  disabled={loginLoading || passkeyLoading}
                 >
-                  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
                     <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12s4.3 9.7 9.7 9.7c5.6 0 9.3-3.9 9.3-9.5 0-.6-.1-1.1-.2-1.6H12Z" />
                     <path fill="#34A853" d="M3.4 7.5l3.2 2.4C7.4 7.9 9.5 6 12 6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.3 12 2.3c-3.7 0-6.9 2.1-8.6 5.2Z" />
                     <path fill="#FBBC05" d="M12 21.7c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.7-1.7-5.5-4l-3.2 2.5c1.6 3.2 4.9 5.3 8.7 5.3Z" />
                     <path fill="#4285F4" d="M21.3 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.4-1.1 2.4-2.1 3.1l3 2.5c1.8-1.6 2.9-4.1 2.9-7.9Z" />
                   </svg>
-                </button>
-                <button
-                  type="button"
-                  className="dap-icon-tile"
-                  title="Continue with Facebook"
-                  aria-label="Continue with Facebook"
-                  onClick={() => handleSocialLogin('facebook')}
-                  disabled={loginLoading}
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="#1877F2" aria-hidden="true">
-                    <path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.99 3.66 9.12 8.44 9.88v-6.99H7.9V12h2.54V9.8c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99C18.34 21.12 22 16.99 22 12Z" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  className="dap-icon-tile"
-                  title="Continue with Apple"
-                  aria-label="Continue with Apple"
-                  onClick={() => handleSocialLogin('apple')}
-                  disabled={loginLoading}
-                >
-                  <svg width="19" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M16.37 12.82c-.02-2.25 1.84-3.34 1.92-3.39-1.05-1.53-2.68-1.74-3.26-1.76-1.39-.14-2.71.82-3.41.82-.71 0-1.79-.8-2.95-.78-1.52.02-2.92.88-3.7 2.24-1.58 2.74-.4 6.8 1.13 9.02.75 1.09 1.64 2.31 2.81 2.27 1.13-.05 1.55-.73 2.92-.73 1.36 0 1.75.73 2.94.71 1.22-.02 1.99-1.11 2.73-2.2.86-1.26 1.22-2.48 1.24-2.54-.03-.01-2.35-.9-2.37-3.66ZM14.12 6.23c.62-.75 1.04-1.79.93-2.83-.9.04-1.99.6-2.63 1.35-.58.67-1.08 1.73-.95 2.75 1 .08 2.02-.51 2.65-1.27Z" />
-                  </svg>
+                  <span>Continue with Google</span>
                 </button>
               </div>
 
@@ -1214,7 +1187,7 @@ const DoctorAuthPortal: React.FC<DoctorAuthPortalProps> = ({ initialMode, setEma
           hidden={!welcomeShown}
         >
           <div className="dap-welcome-header">
-            <span className="dap-sample-pill">
+            <span className="dap-live-pill">
               <span
                 aria-hidden="true"
                 style={{

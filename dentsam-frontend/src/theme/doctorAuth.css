@@ -360,8 +360,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  margin-bottom: 18px;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.dap-icon-tile.dap-google-tile {
+  width: 100%;
+  gap: 10px;
+  padding: 0 18px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .dap-icon-tile {
@@ -1095,7 +1104,7 @@
   perspective: 1100px;
 }
 
-.dap-welcome.is-leaving .dap-sample-pill {
+.dap-welcome.is-leaving .dap-live-pill {
   animation: dap-exit-up 0.28s cubic-bezier(0.55, 0, 0.75, 0.25) 0s forwards;
 }
 
@@ -1125,7 +1134,7 @@
   margin-bottom: clamp(24px, 4vw, 36px);
 }
 
-.dap-sample-pill {
+.dap-live-pill {
   display: inline-flex;
   align-items: center;
   padding: 5px 14px;
@@ -1142,7 +1151,7 @@
   transform: translateY(14px) scale(0.92);
 }
 
-.dap-welcome.is-visible .dap-sample-pill {
+.dap-welcome.is-visible .dap-live-pill {
   animation: dap-pop-in 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards;
 }
 
