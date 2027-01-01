@@ -59,19 +59,6 @@ const chatLimiter = rateLimit({
     }
 });
 
-// Auth: 20 requests per 15 minutes — prevents OTP brute-force (1M combinations)
-// and credential stuffing on sign-in.
-const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 20,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-        status: 429,
-        message: '⏳ Too many authentication attempts. Please wait 15 minutes and try again.'
-    }
-});
-
 // ================= MIDDLEWARE =================
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use('/uploads', express.static('uploads'));
@@ -127,8 +114,10 @@ app.get('/api/auth/google',
     passport.authenticate('google', { scope: ['profile', 'email'], session: false })
 );
 
-// All other auth routes (signin, signup, OTP, refresh, etc.) are rate-limited.
-app.use('/api/auth', authLimiter, authRouter);
+// Auth routes handle granular rate limiting per endpoint in authRoutes.ts:
+// strict 20 req / 15 min on login/signup/OTP/passkey ceremonies,
+// generous 120 req / 15 min on refresh/logout/list passkeys.
+app.use('/api/auth', authRouter);
 app.use('/api/dentists', dentistRouter);
 
 // Chat rate limiter + router — mounted together so the limiter
@@ -198,9 +187,9 @@ async function startServer() {
     try {
         await mongoose.connect(mongoUri, { family: 4 });
 
-        console.log('MongoDB connected successfully to:', mongoUri);
-    } catch (err) {
-        console.warn('Could not connect to MongoDB at', mongoUri);
+        console.log('MongoDB connected successfully.');
+    } catch {
+        console.warn('Could not connect to configured MongoDB URI.');
         console.log('Starting in-memory MongoDB server...');
 
         const { MongoMemoryServer } = await import('mongodb-memory-server');

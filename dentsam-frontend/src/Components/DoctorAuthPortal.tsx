@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import axios from 'axios';
+import { startAuthentication } from '@simplewebauthn/browser';
 import { apiUrl } from '../config/api';
 import '../theme/doctorAuth.css';
 
@@ -165,6 +166,7 @@ const DoctorAuthPortal: React.FC<DoctorAuthPortalProps> = ({ initialMode, setEma
   const [showRegPw, setShowRegPw] = useState(false);
 
   const [loginLoading, setLoginLoading] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [regLoading, setRegLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [hasErrorGlow, setHasErrorGlow] = useState(false);
@@ -683,6 +685,61 @@ const DoctorAuthPortal: React.FC<DoctorAuthPortalProps> = ({ initialMode, setEma
     }
   };
 
+  const handlePasskeyLogin = async () => {
+    setFeedback(null);
+    setHasErrorGlow(false);
+
+    if (typeof window === 'undefined' || typeof window.PublicKeyCredential === 'undefined') {
+      triggerErrorShake('Passkeys are not supported on this browser or device.');
+      return;
+    }
+
+    setPasskeyLoading(true);
+    try {
+      const optRes = await fetch(apiUrl('/api/auth/passkey/login/options'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+      const options = await optRes.json();
+      if (!optRes.ok) {
+        throw new Error(options?.message || 'Could not start passkey sign-in.');
+      }
+
+      const assertion = await startAuthentication({ optionsJSON: options });
+
+      const verifyRes = await fetch(apiUrl('/api/auth/passkey/login/verify'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ credential: assertion }),
+      });
+      const data = await verifyRes.json();
+      if (!verifyRes.ok) {
+        throw new Error(data?.message || 'Passkey authentication failed.');
+      }
+
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+        sessionStorage.setItem('token', data.token);
+      }
+      const authedEmail = data?.user?.email || '';
+      if (authedEmail) {
+        setLoginEmail(authedEmail);
+        setEmail(authedEmail);
+      }
+      playWelcomeTransition(authedEmail, data.token);
+    } catch (err: any) {
+      if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') {
+        setFeedback({ type: 'error', text: 'Passkey sign-in was cancelled.' });
+      } else {
+        triggerErrorShake(err?.message || 'Passkey sign-in failed.');
+      }
+    } finally {
+      setPasskeyLoading(false);
+    }
+  };
+
   const handleSocialLogin = (provider: 'google' | 'facebook' | 'apple') => {
     if (provider === 'google') {
       window.location.href = apiUrl('/api/auth/google');
@@ -893,8 +950,28 @@ const DoctorAuthPortal: React.FC<DoctorAuthPortalProps> = ({ initialMode, setEma
                   </Link>
                 </div>
 
-                <button type="submit" className="dap-primary-btn" disabled={loginLoading}>
+                <button type="submit" className="dap-primary-btn" disabled={loginLoading || passkeyLoading}>
                   {loginLoading ? 'Signing in…' : 'Sign In'}
+                </button>
+
+                <button
+                  type="button"
+                  className="dap-passkey-btn"
+                  onClick={handlePasskeyLogin}
+                  disabled={loginLoading || passkeyLoading}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" />
+                    <path d="M14 13.12c0 2.38 0 6.38-1 8.88" />
+                    <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02" />
+                    <path d="M2 12a10 10 0 0 1 18-6" />
+                    <path d="M2 16h.01" />
+                    <path d="M21.8 16c.2-2 .131-5.354 0-6" />
+                    <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" />
+                    <path d="M8.65 22c.21-.66.45-1.32.57-2" />
+                    <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
+                  </svg>
+                  <span>{passkeyLoading ? 'Verify on device…' : 'Sign in with Passkey'}</span>
                 </button>
               </form>
             </div>

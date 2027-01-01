@@ -597,6 +597,37 @@
   cursor: not-allowed;
 }
 
+.dap-passkey-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(127, 184, 234, 0.36);
+  background: rgba(127, 184, 234, 0.08);
+  color: var(--dap-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.dap-passkey-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(127, 184, 234, 0.85);
+  background: rgba(127, 184, 234, 0.16);
+  color: #7fb8ea;
+}
+
+.dap-passkey-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 /* ==========================================================================
    CURVED SLIDING OVERLAY PANEL (Signature Organic Arc from Reference!)
    ========================================================================== */

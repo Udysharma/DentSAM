@@ -9,30 +9,13 @@ import { generateUserName } from '../helpers/generateUserName';
 import { sendOTPEmail } from '../helpers/generateOTP';
 import { generateToken } from '../helpers/generateToken';
 import { generateRefreshToken } from '../helpers/generateRefreshToken';
+import { setRefreshCookie, clearRefreshCookie, issueAuthSession } from '../helpers/session';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 const OTP_EXPIRY_TIME = 5 * 60 * 1000;       // 5 minutes
 const MAX_OTP_ATTEMPTS = 5;                   // lockout threshold
 const OTP_LOCKOUT_MS   = 15 * 60 * 1000;     // 15-minute lockout window
 const FRONTEND_URL     = (process.env.FRONTEND_URL || 'http://localhost:4000').trim();
-
-// ── Cookie helper ──────────────────────────────────────────────────────────────
-// HttpOnly — invisible to JS (XSS-proof)
-// Secure   — HTTPS only in production; plain HTTP allowed on localhost
-// SameSite — Strict blocks the cookie on cross-site navigations (CSRF)
-function setRefreshCookie(res: Response, rawToken: string): void {
-    res.cookie('refresh_token', rawToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
-        path: '/',
-    });
-}
-
-function clearRefreshCookie(res: Response): void {
-    res.clearCookie('refresh_token', { httpOnly: true, sameSite: 'strict', path: '/' });
-}
 
 // ── OTP throttle helper ────────────────────────────────────────────────────────
 // Returns true (and sends the response) when the account is locked out.
@@ -168,25 +151,12 @@ export const signIn = asyncHandler(async (req: Request, res: Response) => {
         return;
     }
 
-    const dentistName = `${foundDentist.firstName || ''} ${foundDentist.lastName || ''}`.trim() || foundDentist.userName;
-    const token = generateToken(foundDentist._id.toString(), dentistName, foundDentist.email);
+    const session = await issueAuthSession(res, foundDentist);
 
-    // Issue refresh token and persist its hash to the DB
-    const { rawToken, hashedToken, expiry } = generateRefreshToken();
-    foundDentist.refreshToken = hashedToken;
-    foundDentist.refreshTokenExpiry = expiry;
-    await foundDentist.save();
-    setRefreshCookie(res, rawToken);
-
-    res.header('auth-token', `Bearer ${token}`).json({
+    res.json({
         message: 'Login successful',
-        user: {
-            id: foundDentist._id.toString(),
-            email: foundDentist.email,
-            userName: foundDentist.userName,
-            isVerified: foundDentist.isVerified
-        },
-        token
+        user: session.user,
+        token: session.token
     });
 });
 

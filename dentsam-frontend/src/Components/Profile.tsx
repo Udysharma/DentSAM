@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import api from '../lib/axiosInstance';
 import { getCachedProfile, invalidateClinicCache, setCachedProfile } from '../lib/clinicCache';
+import PasskeyManager from './PasskeyManager';
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -323,6 +324,9 @@ export default function Profile() {
             </div>
           </div>
         </form>
+
+        {/* 04 / Passkeys (WebAuthn Management) */}
+        <PasskeyManager />
       </div>
     </div>
   );
