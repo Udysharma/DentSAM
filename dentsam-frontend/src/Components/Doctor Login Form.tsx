@@ -18,6 +18,7 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [infoToast, setInfoToast] = useState<string | null>(null);
   const navigate = useNavigate();
 
@@ -30,9 +31,10 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
   const validateEmail = (val: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
 
   const validateForm = (): boolean => {
+    const cleanEmail = email.trim();
     const newErrors: FormErrors = {};
-    if (!email) newErrors.email = 'Email is required';
-    else if (!validateEmail(email)) newErrors.email = 'Please enter a valid email';
+    if (!cleanEmail) newErrors.email = 'Email is required';
+    else if (!validateEmail(cleanEmail)) newErrors.email = 'Please enter a valid email';
 
     if (!password) newErrors.password = 'Password is required';
     else if (password.length < 6) newErrors.password = 'Password must be at least 6 characters';
@@ -44,23 +46,29 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!validateForm()) return;
+    const cleanEmail = email.trim();
     setIsLoading(true);
     setErrors({});
+    setNeedsVerification(false);
     try {
       const response = await fetch(apiUrl('/api/auth/signin'), {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: cleanEmail, password }),
       });
       const data = await response.json();
       if (!response.ok) {
+        if (response.status === 403) {
+          setNeedsVerification(true);
+        }
         throw new Error(data.message || 'Login failed');
       }
       if (data.token) {
         localStorage.setItem('token', data.token);
         sessionStorage.setItem('token', data.token);
       }
-      setEmail(email);
+      setEmail(cleanEmail);
       navigate('/MainFunctions');
     } catch (error: any) {
       setErrors({
@@ -69,6 +77,25 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleVerifyEmail = async () => {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) return;
+    setIsLoading(true);
+    try {
+      await fetch(apiUrl('/api/auth/generateNewOTP'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+    } catch {
+      // Navigate to verification step regardless so user can enter or resend OTP
+    } finally {
+      setIsLoading(false);
+    }
+    setEmail(cleanEmail);
+    navigate('/MailVerification');
   };
 
   const handleSocialLogin = (provider: 'google' | 'facebook' | 'apple') => {
@@ -186,7 +213,32 @@ const DoctorLogin: React.FC<LoginFormProps> = ({ setEmail }) => {
               disabled={isLoading}
               required
             />
-            {errors.email && <span className="ed-error">{errors.email}</span>}
+            {errors.email && (
+              <span className="ed-error">
+                {errors.email}
+                {needsVerification && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      onClick={handleVerifyEmail}
+                      style={{
+                        background: 'none',
+                        border: 0,
+                        padding: 0,
+                        marginLeft: 6,
+                        color: 'var(--ice)',
+                        fontWeight: 600,
+                        textDecoration: 'underline',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Verify email with OTP →
+                    </button>
+                  </>
+                )}
+              </span>
+            )}
           </div>
 
           <div className="auth-split-field">

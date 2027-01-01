@@ -123,11 +123,22 @@ export const signUp = asyncHandler(async (req: Request, res: Response) => {
     });
 });
 
+async function findDentistByEmail(rawEmail: unknown): Promise<IDentist | null> {
+    const cleanEmail = String(rawEmail ?? '').trim().toLowerCase();
+    if (!cleanEmail) return null;
+    const escaped = cleanEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+    return Dentist.findOne({ email: { $regex: new RegExp(`^${escaped}$`, 'i') } });
+}
+
 // ================= SIGN IN =================
 // NOTE: Both "email not found" and "wrong password" return the same
 // generic message and status code to prevent user-enumeration attacks.
 export const signIn = asyncHandler(async (req: Request, res: Response) => {
-    const validationError = logInValidation(req.body);
+    const normalizedBody = {
+        ...req.body,
+        email: typeof req.body?.email === 'string' ? req.body.email.trim() : req.body?.email,
+    };
+    const validationError = logInValidation(normalizedBody);
     if (validationError) {
         res.status(400).json({
             message: validationError.details[0].message
@@ -135,7 +146,7 @@ export const signIn = asyncHandler(async (req: Request, res: Response) => {
         return;
     }
 
-    const foundDentist: IDentist | null = await Dentist.findOne({ email: req.body.email });
+    const foundDentist: IDentist | null = await findDentistByEmail(normalizedBody.email);
     if (!foundDentist) {
         // Generic message — do not reveal whether the email exists
         res.status(401).json({ message: 'Invalid email or password.' });
@@ -183,7 +194,7 @@ export const signIn = asyncHandler(async (req: Request, res: Response) => {
 export const verifyAccount = asyncHandler(async (req: Request, res: Response) => {
     const { email, OTP } = req.body;
 
-    const foundDentist: IDentist | null = await Dentist.findOne({ email });
+    const foundDentist: IDentist | null = await findDentistByEmail(email);
     if (!foundDentist) {
         res.status(404).json({ message: 'Email not found!' });
         return;
@@ -301,10 +312,7 @@ export const requestPasswordReset = asyncHandler(async (req: Request, res: Respo
         return;
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
-    const foundDentist: IDentist | null = await Dentist.findOne({
-        email: { $regex: new RegExp(`^${cleanEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, 'i') }
-    });
+    const foundDentist: IDentist | null = await findDentistByEmail(email);
 
     if (!foundDentist) {
         res.status(404).json({ message: 'No account found with this email address!' });
@@ -330,10 +338,7 @@ async function verifyResetOtpRecord(
     otp: string,
     res: Response
 ): Promise<IDentist | null> {
-    const cleanEmail = String(email).trim().toLowerCase();
-    const foundDentist: IDentist | null = await Dentist.findOne({
-        email: { $regex: new RegExp(`^${cleanEmail.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, 'i') }
-    });
+    const foundDentist: IDentist | null = await findDentistByEmail(email);
 
     if (!foundDentist) {
         res.status(404).json({ message: 'Email not found!' });
@@ -410,6 +415,7 @@ export const resetPassword = asyncHandler(async (req: Request, res: Response) =>
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     foundDentist.password = hashedPassword;
+    foundDentist.isVerified = true;
     foundDentist.OTP = undefined;
     foundDentist.OTPCreationTime = undefined;
     // Clear throttle counters on success
