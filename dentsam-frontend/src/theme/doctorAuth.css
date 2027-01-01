@@ -267,6 +267,17 @@
   box-shadow: 0 0 34px var(--dap-danger-glow), 0 24px 68px rgba(0, 0, 0, 0.62);
 }
 
+.dap-recovery-shell {
+  width: min(960px, 100%);
+  min-height: 540px;
+}
+
+@media (max-width: 860px) {
+  .dap-recovery-shell {
+    min-height: auto;
+  }
+}
+
 .dap-split-shell.is-shaking {
   animation: dap-shake 0.52s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }

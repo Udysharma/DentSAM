@@ -1,9 +1,10 @@
 import axios from 'axios';
 import { useCallback, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { apiUrl } from '../config/api';
 import OtpVerifyCard from '../theme/OtpVerifyCard';
+import '../theme/doctorAuth.css';
 
 function OTP(props: { email: string | null }) {
   const navigate = useNavigate();
@@ -63,22 +64,23 @@ function OTP(props: { email: string | null }) {
   if (!props.email) return null;
 
   return (
-    <div
-      className="ed-page"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingTop: 'calc(var(--header-height) + 28px)',
-        paddingBottom: '48px',
-      }}
-    >
-      <OtpVerifyCard
-        target={props.email}
-        onVerify={handleVerify}
-        onVerified={handleVerified}
-        onResend={handleResend}
-      />
+    <div className="dap-root">
+      <div className="dap-bg" aria-hidden="true" />
+      <div className="dap-vignette" aria-hidden="true" />
+
+      <Link to="/Register" className="dap-corner-pill dap-home-pill">
+        <span aria-hidden="true">←</span>
+        <span>Back to Register</span>
+      </Link>
+
+      <main className="dap-stage">
+        <OtpVerifyCard
+          target={props.email}
+          onVerify={handleVerify}
+          onVerified={handleVerified}
+          onResend={handleResend}
+        />
+      </main>
     </div>
   );
 }

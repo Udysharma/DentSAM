@@ -168,7 +168,7 @@ function AppLayout({
   scrollToTop: () => void;
 }) {
   const { pathname } = useLocation();
-  const isAuthSplit = /^\/(login|register)\/?$/i.test(pathname);
+  const isAuthSplit = /^\/(login|register|forgotpassword|mailverification)\/?$/i.test(pathname);
 
   if (isAuthSplit) {
     return (
