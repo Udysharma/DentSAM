@@ -18,16 +18,81 @@ import { issueAuthSession } from '../helpers/session';
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const RP_NAME = (process.env.WEBAUTHN_RP_NAME || 'DentSAM').trim();
-const RP_ID = (process.env.WEBAUTHN_RP_ID || 'localhost').trim();
 
-// Default strictly to http://localhost:5173; supports comma-separated origins in prod
-const ALLOWED_ORIGINS: string[] = (process.env.WEBAUTHN_ORIGIN || 'http://localhost:5173')
+// Trusted DentSAM production origins (matches CORS allowlist in index.ts)
+const VERCEL_DENTSAM_RE = /^https:\/\/(?:dent-?sam|dentsamu)(?:-[a-z0-9-]+)?\.vercel\.app$/i;
+
+const EXPLICIT_RP_ID = (process.env.WEBAUTHN_RP_ID || '').trim();
+const EXPLICIT_ORIGINS = (process.env.WEBAUTHN_ORIGIN || '')
     .split(',')
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
-const EXPECTED_ORIGIN: string | string[] =
-    ALLOWED_ORIGINS.length === 1 ? ALLOWED_ORIGINS[0] : ALLOWED_ORIGINS;
+const TRUSTED_ORIGINS = new Set(
+    [
+        'http://localhost:5173',
+        'https://dent-sam-two.vercel.app',
+        'https://dentsamu.vercel.app',
+        ...(process.env.FRONTEND_URL || '').split(','),
+        ...(process.env.FRONTEND_URLS || '').split(','),
+    ]
+        .map((o) => o.trim().replace(/\/+$/, ''))
+        .filter(Boolean)
+);
+
+function resolveWebAuthnConfig(
+    req: Request,
+    res: Response
+): { rpID: string; expectedOrigin: string | string[] } | null {
+    // 1. Explicit env vars always take strict priority
+    if (EXPLICIT_RP_ID && EXPLICIT_ORIGINS.length > 0) {
+        return {
+            rpID: EXPLICIT_RP_ID,
+            expectedOrigin: EXPLICIT_ORIGINS.length === 1 ? EXPLICIT_ORIGINS[0] : EXPLICIT_ORIGINS,
+        };
+    }
+
+    const rawOrigin = typeof req.headers.origin === 'string'
+        ? req.headers.origin.trim().replace(/\/+$/, '')
+        : '';
+
+    // 2. No Origin header (e.g., server-side smoke tests): fall back to localhost dev defaults
+    if (!rawOrigin) {
+        return {
+            rpID: EXPLICIT_RP_ID || 'localhost',
+            expectedOrigin: EXPLICIT_ORIGINS.length > 0 ? EXPLICIT_ORIGINS : 'http://localhost:5173',
+        };
+    }
+
+    let hostname: string;
+    try {
+        hostname = new URL(rawOrigin).hostname;
+    } catch {
+        res.status(400).json({ message: 'Invalid request origin.' });
+        return null;
+    }
+
+    // 3. Browsers disallow IP literals (like 127.0.0.1) as WebAuthn RP ID
+    if (hostname === '127.0.0.1' || hostname === '::1') {
+        res.status(400).json({
+            message: 'Passkeys cannot run on 127.0.0.1. Please open http://localhost:5173 instead.',
+        });
+        return null;
+    }
+
+    // 4. Match strictly against trusted DentSAM origins (never arbitrary origins!)
+    if (TRUSTED_ORIGINS.has(rawOrigin) || VERCEL_DENTSAM_RE.test(rawOrigin)) {
+        return {
+            rpID: EXPLICIT_RP_ID || hostname,
+            expectedOrigin: rawOrigin,
+        };
+    }
+
+    res.status(403).json({
+        message: 'Untrusted origin for passkey authentication. Configure WEBAUTHN_RP_ID and WEBAUTHN_ORIGIN.',
+    });
+    return null;
+}
 
 const GOOGLE_ONLY_PASSWORD_HINT =
     'Password verification failed. If you signed up with Google and have not set a password yet, use Forgot Password to set one first.';
@@ -70,6 +135,9 @@ async function verifyPasswordForDentist(
 
 // ================= REGISTER PASSKEY — OPTIONS (Protected) =================
 export const getPasskeyRegisterOptions = asyncHandler(async (req: Request, res: Response) => {
+    const config = resolveWebAuthnConfig(req, res);
+    if (!config) return;
+
     const dentistId = req.dentistId;
     const dentist = await Dentist.findById(dentistId);
     if (!dentist) {
@@ -97,7 +165,7 @@ export const getPasskeyRegisterOptions = asyncHandler(async (req: Request, res: 
 
     const options = await generateRegistrationOptions({
         rpName: RP_NAME,
-        rpID: RP_ID,
+        rpID: config.rpID,
         userID: new Uint8Array(Buffer.from(dentist._id.toString(), 'utf8')),
         userName: dentist.email,
         userDisplayName: displayName,
@@ -125,6 +193,9 @@ export const getPasskeyRegisterOptions = asyncHandler(async (req: Request, res: 
 
 // ================= REGISTER PASSKEY — VERIFY (Protected) =================
 export const verifyPasskeyRegister = asyncHandler(async (req: Request, res: Response) => {
+    const config = resolveWebAuthnConfig(req, res);
+    if (!config) return;
+
     const dentistId = req.dentistId;
     const credential = req.body?.credential as RegistrationResponseJSON | undefined;
     const rawDeviceName =
@@ -161,8 +232,8 @@ export const verifyPasskeyRegister = asyncHandler(async (req: Request, res: Resp
         verification = await verifyRegistrationResponse({
             response: credential,
             expectedChallenge: storedChallenge.challenge,
-            expectedOrigin: EXPECTED_ORIGIN,
-            expectedRPID: RP_ID,
+            expectedOrigin: config.expectedOrigin,
+            expectedRPID: config.rpID,
             requireUserVerification: true,
         });
     } catch (err: any) {
@@ -259,9 +330,12 @@ export const deletePasskey = asyncHandler(async (req: Request, res: Response) =>
 
 // ================= LOGIN WITH PASSKEY — OPTIONS (Public, Usernameless) =================
 // Deliberately does NOT accept or inspect email so attackers cannot enumerate accounts.
-export const getPasskeyLoginOptions = asyncHandler(async (_req: Request, res: Response) => {
+export const getPasskeyLoginOptions = asyncHandler(async (req: Request, res: Response) => {
+    const config = resolveWebAuthnConfig(req, res);
+    if (!config) return;
+
     const options = await generateAuthenticationOptions({
-        rpID: RP_ID,
+        rpID: config.rpID,
         timeout: CHALLENGE_TTL_MS,
         allowCredentials: [], // Discoverable (resident key) flow — no email needed
         userVerification: 'required',
@@ -278,6 +352,9 @@ export const getPasskeyLoginOptions = asyncHandler(async (_req: Request, res: Re
 
 // ================= LOGIN WITH PASSKEY — VERIFY (Public, Usernameless) =================
 export const verifyPasskeyLogin = asyncHandler(async (req: Request, res: Response) => {
+    const config = resolveWebAuthnConfig(req, res);
+    if (!config) return;
+
     const credential = req.body?.credential as AuthenticationResponseJSON | undefined;
 
     if (!credential || !credential.id || !credential.response?.clientDataJSON) {
@@ -327,8 +404,8 @@ export const verifyPasskeyLogin = asyncHandler(async (req: Request, res: Respons
         verification = await verifyAuthenticationResponse({
             response: credential,
             expectedChallenge: storedChallenge.challenge,
-            expectedOrigin: EXPECTED_ORIGIN,
-            expectedRPID: RP_ID,
+            expectedOrigin: config.expectedOrigin,
+            expectedRPID: config.rpID,
             requireUserVerification: true,
             credential: {
                 id: passkey.credentialId,
