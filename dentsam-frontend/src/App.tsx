@@ -168,7 +168,16 @@ function AppLayout({
   scrollToTop: () => void;
 }) {
   const { pathname } = useLocation();
-  const isAuthSplit = pathname === '/Login' || pathname === '/Register';
+  const isAuthSplit = /^\/(login|register)\/?$/i.test(pathname);
+
+  if (isAuthSplit) {
+    return (
+      <>
+        <ThemedToaster />
+        <AppRoutes email={email} handleVerification={handleVerification} />
+      </>
+    );
+  }
 
   return (
     <div className="glass-shell">

@@ -253,6 +253,82 @@ export default function MainFunctionalities() {
     return () => clearInterval(id);
   }, []);
 
+  // Satisfying elastic wave entrance when opening the workspace directly
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const bar = barRef.current;
+    const main = mainRef.current;
+    const headings = main?.querySelectorAll('.ws-section-head, h2, .section-number') ?? [];
+    const cards = main?.querySelectorAll('.ws-card') ?? [];
+    const rows = main?.querySelectorAll('.ws-patient-row, .ws-row') ?? [];
+    const tl = gsap.timeline();
+
+    if (bar) {
+      tl.fromTo(
+        bar,
+        { opacity: 0, y: -28, scale: 0.96 },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.62,
+          ease: 'back.out(1.25)',
+          clearProps: 'transform',
+        },
+        0
+      );
+    }
+    if (headings.length) {
+      tl.fromTo(
+        headings,
+        { opacity: 0, y: 18 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.48,
+          stagger: 0.04,
+          ease: 'power3.out',
+          clearProps: 'transform',
+        },
+        0.08
+      );
+    }
+    if (cards.length) {
+      tl.fromTo(
+        cards,
+        { opacity: 0, y: 42, scale: 0.90 },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.66,
+          stagger: { each: 0.048, from: 'start' },
+          ease: 'back.out(1.18)',
+          clearProps: 'transform',
+        },
+        0.12
+      );
+    }
+    if (rows.length) {
+      tl.fromTo(
+        rows,
+        { opacity: 0, x: -20 },
+        {
+          opacity: 1,
+          x: 0,
+          duration: 0.46,
+          stagger: 0.045,
+          ease: 'power3.out',
+          clearProps: 'transform',
+        },
+        0.38
+      );
+    }
+    return () => {
+      tl.kill();
+    };
+  }, []);
+
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const paramToken = params.get('token');
